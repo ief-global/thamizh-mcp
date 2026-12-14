@@ -44,3 +44,6 @@ Thumbs.db
 .claude/settings.local.json
 .claude/worktrees/
 .claude/plans/
+
+# Personal / machine-specific agent notes (see CLAUDE.md)
+CLAUDE.local.md
