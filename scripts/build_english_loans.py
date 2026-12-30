@@ -27,8 +27,9 @@ TWO FILTERS DO THE REAL WORK, and both were chosen by measurement, not taste:
    unaudited single-attestation entries. This project treats a confident-wrong as the release
    blocker and an honest unknown as the design rule working, so the trade goes that way.
 
-S2PT வடசொல் headwords are excluded, because Sanskrit borrowings that English also borrowed (ராஜா ->
-"raja") are in the English wordlist and would otherwise be relabelled as English loans.
+Headwords of Neelambikai's வடசொல் list (artifact B, D-032) are excluded, because Sanskrit borrowings
+that English also borrowed are in the English wordlist and would otherwise be relabelled as English
+loans. She often prints an older spelling, so INDIC_ALSO_ENGLISH lists the rest by hand.
 
 LICENCES (per-source, D-012 mixed-licence model; recorded in data/PINS.md and LICENSING.md):
   · Google Dakshina v1.0 — CC BY-SA 4.0. Redistributable WITH attribution; the derived artifact
@@ -40,7 +41,6 @@ from __future__ import annotations
 
 import argparse
 import hashlib
-import io
 import json
 import sys
 import tarfile
@@ -85,19 +85,18 @@ def _dakshina_tamil_lexicon() -> tuple[dict[str, list[tuple[str, int]]], str]:
     return lex, digest.hexdigest()
 
 
-def _s2pt_headwords() -> set[str]:
-    """வடசொல் headwords — excluded, so a Sanskrit word English also borrowed is not relabelled."""
-    import csv
+# Words English took from Sanskrit, Hindi or Persian, so their romanization is an English word, that
+# artifact B does not list in this spelling. Without this list they would be labelled English loans.
+INDIC_ALSO_ENGLISH = frozenset(
+    "ஜெய் ஸ்வாமி லக்ஷ்மி விஜய் பஜார் ரிஷி ராணி ராஜா".split())
+
+
+def _excluded_words() -> set[str]:
+    """Artifact B's headwords (D-032) plus INDIC_ALSO_ENGLISH."""
     from thamizh_mcp import config
-    out: set[str] = set()
-    for name in config.S2PT_SUBLISTS:
-        p = config.EQUIVALENTS_DIR / name
-        if not p.exists():
-            continue
-        for row in csv.DictReader(io.open(p, encoding="utf-8")):
-            if (k := (row.get("INDIC") or "").strip()):
-                out.add(k)
-    return out
+    path = config.EQUIVALENTS_DIR / "neelambikai_vadasol_surukkam_1938.json"
+    entries = json.loads(path.read_text(encoding="utf-8"))["entries"]
+    return {k for e in entries for k in e.get("keys", [e["head"]])} | INDIC_ALSO_ENGLISH
 
 
 def build() -> dict:
@@ -113,7 +112,7 @@ def build() -> dict:
                if len(w.strip()) >= MIN_EN_LEN}
     print(f"  English wordlist: {len(english)} words", file=sys.stderr)
 
-    s2pt = _s2pt_headwords()
+    excluded = _excluded_words()
 
     def orthography_proves_non_native(w: str) -> bool:
         """The gate. These rules prove NON-nativeness only — which is exactly what licenses us to
@@ -122,7 +121,7 @@ def build() -> dict:
 
     loans: dict[str, list] = {}
     for word, romanizations in lex.items():
-        if word in s2pt or not orthography_proves_non_native(word):
+        if word in excluded or not orthography_proves_non_native(word):
             continue
         hits = sorted(((r, n) for r, n in romanizations
                        if r in english and n >= MIN_ATTESTATIONS), key=lambda x: -x[1])
@@ -139,7 +138,8 @@ def build() -> dict:
                     "Grantha letter are included — the rules prove NON-nativeness, which is what "
                     "licenses naming a source language (D-015). Ungated the method mislabels "
                     "native words (கார் -> car).",
-            "excluded": "S2PT வடசொல் headwords, so Sanskrit words English also borrowed (ராஜா -> "
+            "excluded": "headwords of Neelambikai's வடசொல் list (artifact B, D-032) and a short hand "
+                        "list (INDIC_ALSO_ENGLISH), so Indic words English also borrowed (ராஜா -> "
                         "raja) are not relabelled English.",
             "licence": "CC BY-SA 4.0 — inherited from Google Dakshina. NOT Apache-2.0. Attribution "
                        "travels with any claim derived from this file.",

@@ -19,7 +19,39 @@ Sandbox note (no root): extract debs to ~/local and export
 
 Smoke test (2026-07-02): மரம்→`மரம்+noun+nom`; மரத்தில்→`மரம்+noun+infInc+loc|soc` (both analyses kept).
 
-| Sanskrit-To-Pure-Tamil (S2PT) CSVs (`data/equivalents/sanskrit-to-pure-tamil/`) | github.com/narVidhai/**Sanskrit-To-Pure-Tamil-Dictionary** @ `f734646675579d3d3eb8d44b288f6a13701feaa9` | 2026-07-02 | ⚠️ **LICENCE UNSTATED — corrected 2026-08-08 (D-017).** Upstream has NO LICENCE file and no licence statement; last upstream commit 2020. Its own upstreams are four scraped community sites with unstated terms. This table previously said "MIT — cleared for use and redistribution"; **no basis for that was found.** PROVISIONAL: confidence-capped in `core/classifier.py`, supersession tracked in LICENSING.md. |
+## Pavanar–Neelambikai தனித்தமிழ் lexicon (D-032) — pinned 2026-12-30
+
+One logical source, two artifacts, always cited separately. Built by
+`scripts/build_pavanar_neelambikai.py`; `--verify` downloads both PDFs, checks the hashes and compares
+the result with the committed files.
+
+| | A | B |
+|---|---|---|
+| Work | தேவநேய பாவாணரின் தூய தமிழ் சொற்கள் (compilation) | வடசொல் தமிழ் அகர வரிசைச் சுருக்கம் (T. Neelambikai Ammaiyar, 1938) |
+| archive.org id | `20200702_20200702_0523` | `vvv_20200701_20200701_2034` |
+| ARK | `ark:/13960/t5z69f74s` | `ark:/13960/t8tc0165r` |
+| PDF sha256 (the pin) | `4f843cd12434ad0e6d3bdf12203c69fd94be20f1ffd96c0efa754266abcee1e6` | `f58e7a6e03d8acbdd52b3416aac7a8ef6e5fc313cbb1e4d1c1b0a508723fbe7e` |
+| `_djvu.xml` sha256 (finding aid only) | `a845a3006a1cf9702969e6a0442969e21fbaa136f0ad49802c48cf755a6532ff` | `b760e1d0aeffa6c9109915d9696564b6c62144c92b854030c420a9b08de4394d` |
+| `_page_numbers.json` sha256 | `0707d233b7d27085414d98e06d1aaeb01614262cf86a3e2569a5e2b1df47549e` | `ccec9fa7c5ff9b3be94bb11727b86340532d378831bc6de5821b2f8f12b91d61` |
+| Leaves; leaves with entries | 30; 1–29 | 48; 2–46 |
+| Entries in the derived file | 514 | 2729 |
+| Licence | CC0 1.0 per item metadata | CC0 1.0 per item metadata |
+
+**Leaves.** A leaf is archive.org's leafNum, counted from 0; the PDF page is leaf + 1. Neither file
+prints page numbers, and the automated page numbers have confidence 0, so the leaf map is ours: the
+first and last headword of every leaf, read from the page images and checked at every build.
+
+**Extraction. Not OCR.** Both PDFs are typeset files, not scans: the text is drawn with embedded fonts
+whose character codes are wrong. The builder reads which glyph the page draws and translates it with a
+table made by looking at each glyph's outline.
+
+**Checks.** Every glyph in both tables was read by eye. The decoded text was compared line by line with
+the archive's OCR: 474 of 514 lines agree in A and 2881 of 2999 in B. All 158 lines that disagree were
+read on the page image, and the decoded text matched the page in every one. Lines where decoder and
+OCR agree were not each read again on the image.
+
+**Known misprints in the works.** Served as printed: `இவநன்மை` and `உணமை` (B, leaf 40), `சித்தரிரை` (A,
+leaf 11). Withheld: `ஓாவு`, given for ஆலோசனை (B, leaf 10), which is not a possible Tamil spelling.
 
 | English-loanword artifact (`data/loanwords/english_loans.json`) | Derived from **Google Dakshina v1.0** (2020-05-27) + `dwyl/english-words`; built 2026-08-08 by `scripts/build_english_loans.py` (source checksums inside the artifact's `_meta`) | 2026-08-08 | **CC BY-SA 4.0** — inherited from Dakshina, **NOT Apache-2.0**, never relicensed. Attribution travels with every claim. Wordlist is Unlicense. Rebuild/verify: `--verify`. |
 

@@ -1,110 +1,155 @@
-"""Sanskrit-To-Pure-Tamil (S2PT) equivalents adapter (objective 5) + engine wiring.
+"""Pavanar–Neelambikai lexicon (D-032): adapter contract, pinned-data integrity, engine wiring.
 
-Fully offline: synthetic CSVs for the merge/attribution/ordering contract, plus a light smoke
-test against the real vendored lists. No network, no foma — runs in the 25-without-foma tier.
+Offline: small synthetic artifacts for the contract, then the real pinned files. No network, no foma.
 """
 import asyncio
+import json
+import re
 import sys
 from pathlib import Path
+
+import pytest
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 
 from thamizh_mcp import config
 from thamizh_mcp.adapters.base import AdapterResult, NoEntry
-from thamizh_mcp.adapters.equivalents import (
-    _SOURCE_NAME, SanskritToPureTamilAdapter, load_index,
-)
+from thamizh_mcp.adapters.equivalents import ARTIFACT_FILES, PavanarNeelambikaiAdapter
 from thamizh_mcp.core.engine import Engine
 from thamizh_mcp.schema import SourceRef
 
 
-def _write(dir_: Path, name: str, rows: list[tuple[str, str]]) -> None:
-    lines = ["INDIC,TAMIL"]
-    for indic, tamil in rows:
-        cell = f'"{tamil}"' if "," in tamil else tamil
-        lines.append(f"{indic},{cell}")
-    (dir_ / name).write_text("\n".join(lines) + "\n", encoding="utf-8")
+def _fixture_dir(tmp_path: Path) -> Path:
+    def write(name, artifact, entries):
+        (tmp_path / name).write_text(json.dumps({
+            "artifact": artifact, "title": f"title {artifact}", "attribution": f"credit {artifact}",
+            "archive_org": f"https://archive.org/details/item{artifact}",
+            "pinned_file": {"sha256": "0" * 64}, "entries": entries}), encoding="utf-8")
+    write(ARTIFACT_FILES[0], "A", [
+        {"head": "அகராதி", "equivalents": ["அகரவரிசை"], "leaf": 1},
+        {"head": "ஆடி (மாதம்)", "keys": ["ஆடி"], "qualifier": "மாதம்", "equivalents": ["கடகம்"], "leaf": 3}])
+    write(ARTIFACT_FILES[1], "B", [
+        {"head": "அகராதி", "equivalents": ["அகரவரிசை", "அகரமுதலி"], "leaf": 2},
+        {"head": "ஆலோசனை", "equivalents": ["ஓாவு"], "leaf": 10, "withheld": "misprint"}])
+    return tmp_path
 
 
-def _fixture_dir(tmp_path: Path) -> tuple[Path, tuple[str, ...]]:
-    _write(tmp_path, "viruba.csv", [("அகங்காரம்", "செருக்கு, இறுமாப்பு"), ("அகராதி", "அகரமுதலி, அகரவரிசை")])
-    _write(tmp_path, "tamilchol.csv", [("அகராதி", "அகரவரிசை")])  # அகரவரிசை attested by 2 lists
-    return tmp_path, ("viruba.csv", "tamilchol.csv")
+def _lookup(word, data_dir=None):
+    return asyncio.run(PavanarNeelambikaiAdapter(data_dir).lookup(word))
 
 
-# --- index / merge contract ---
+# --- adapter contract ---
 
-def test_index_unions_attesting_lists_and_dedupes(tmp_path):
-    data_dir, sublists = _fixture_dir(tmp_path)
-    index = load_index(data_dir, sublists)
-    assert "அகராதி" in index
-    entry = index["அகராதி"]
-    assert entry["அகரவரிசை"] == ["viruba", "tamilchol"]  # unioned across both lists
-    assert entry["அகரமுதலி"] == ["viruba"]
-
-
-def test_missing_sublist_is_skipped_not_fatal(tmp_path):
-    _write(tmp_path, "viruba.csv", [("அகராதி", "அகரவரிசை")])
-    index = load_index(tmp_path, ("viruba.csv", "does-not-exist.csv"))
-    assert list(index) == ["அகராதி"]
+def test_each_artifact_is_its_own_witness(tmp_path):
+    """The same alternative in both artifacts is two candidates, never one merged citation."""
+    res = _lookup("அகராதி", _fixture_dir(tmp_path))
+    assert isinstance(res, AdapterResult) and res.tier == "anchor"
+    got = [(c["equivalent"], c["citation"].split(",")[0]) for c in res.fields["candidates"]]
+    assert got == [("அகரவரிசை", "artifact A"), ("அகரவரிசை", "artifact B"), ("அகரமுதலி", "artifact B")]
+    assert "leaf 2 (PDF page 3)" in res.fields["candidates"][1]["citation"]
+    assert "credit B" in res.fields["candidates"][1]["citation"]
+    assert len(res.sources) == 2
 
 
-# --- adapter lookup ---
-
-def test_hit_returns_sourced_attested_candidates_ordered(tmp_path):
-    data_dir, sublists = _fixture_dir(tmp_path)
-    res = asyncio.run(SanskritToPureTamilAdapter(data_dir, sublists).lookup("அகராதி"))
-    assert isinstance(res, AdapterResult)
-    cands = res.fields["candidates"]
-    # every candidate carries a source + attestation — the hard rule
-    assert all(c["source"] == _SOURCE_NAME and c["attestation"] == "attested" for c in cands)
-    # most-attested first: அகரவரிசை (2 lists) precedes single-list equivalents
-    assert cands[0]["equivalent"] == "அகரவரிசை"
-    assert "viruba" in cands[0]["citation"] and "tamilchol" in cands[0]["citation"]
-    assert res.sources[0].tier == "evolving"
-
-
-def test_miss_is_honest_noentry(tmp_path):
-    data_dir, sublists = _fixture_dir(tmp_path)
-    res = asyncio.run(SanskritToPureTamilAdapter(data_dir, sublists).lookup("மரம்"))
+def test_an_unlisted_word_is_an_honest_noentry(tmp_path):
+    res = _lookup("மரம்", _fixture_dir(tmp_path))
     assert isinstance(res, NoEntry) and res.reason == "no_entry"
+
+
+def test_a_withheld_misprint_is_never_served(tmp_path):
+    assert isinstance(_lookup("ஆலோசனை", _fixture_dir(tmp_path)), NoEntry)
+
+
+def test_a_qualified_headword_covers_one_sense_only(tmp_path):
+    assert _lookup("ஆடி", _fixture_dir(tmp_path)).fields["listings"][0]["one_sense"] is True
+
+
+def test_a_missing_artifact_makes_the_lexicon_unavailable_not_empty(tmp_path):
+    """Half a lexicon would answer "not listed" for words it lists."""
+    _fixture_dir(tmp_path)
+    (tmp_path / ARTIFACT_FILES[1]).unlink()
+    ad = PavanarNeelambikaiAdapter(tmp_path)
+    assert ad.available is False
+    assert asyncio.run(ad.lookup("அகராதி")).reason == "unavailable"
+
+
+# --- the pinned files ---
+
+ARTIFACTS = {f: json.loads((config.EQUIVALENTS_DIR / f).read_text("utf-8")) for f in ARTIFACT_FILES}
+
+
+@pytest.mark.parametrize("name, sha, count", [
+    (ARTIFACT_FILES[0], "4f843cd12434ad0e6d3bdf12203c69fd94be20f1ffd96c0efa754266abcee1e6", 514),
+    (ARTIFACT_FILES[1], "f58e7a6e03d8acbdd52b3416aac7a8ef6e5fc313cbb1e4d1c1b0a508723fbe7e", 2729)])
+def test_pinned_file_matches_the_pin(name, sha, count):
+    art = ARTIFACTS[name]
+    assert art["pinned_file"]["sha256"] == sha and sha in (config.REPO_ROOT / "data" / "PINS.md").read_text("utf-8")
+    assert len(art["entries"]) == count
+
+
+@pytest.mark.parametrize("name", ARTIFACT_FILES)
+def test_every_entry_is_clean_and_inside_its_leaf_map(name):
+    """Assert the text is clean, not that a repair ran: no stray Latin, mark or empty cell."""
+    art = ARTIFACTS[name]
+    by_leaf: dict[str, list[str]] = {}
+    for e in art["entries"]:
+        by_leaf.setdefault(str(e["leaf"]), []).append(e["head"])
+        assert e["equivalents"] and all(e["equivalents"])
+        for text in [e["head"], *e["equivalents"], *e.get("keys", [])]:
+            assert text == text.strip() and "  " not in text
+            assert re.fullmatch(r"[\u0b80-\u0bff\u200c ()\-,.’‘'/]+", text), (e["leaf"], text)
+            assert not re.match(r"[\u0bbe-\u0bcd]", text), f"starts with a bare sign: {text}"
+    assert set(by_leaf) == set(art["leaf_map"])
+    for leaf, (first, last) in art["leaf_map"].items():
+        assert (by_leaf[leaf][0], by_leaf[leaf][-1]) == (first, last)
+
+
+@pytest.mark.parametrize("word, artifact, leaf, equivalent", [
+    ("சந்திரன்", "A", 9, "மதி"), ("லுங்கி", "A", 25, "மூட்டி"), ("அகராதி", "B", 2, "அகரவரிசை")])
+def test_page_checked_entries(word, artifact, leaf, equivalent):
+    """Each row was read against its page image."""
+    assert any(c["equivalent"] == equivalent and c["citation"].startswith(f"artifact {artifact}, leaf {leaf} ")
+               for c in _lookup(word).fields["candidates"])
+
+
+def test_the_known_misprint_is_withheld():
+    held = [(e["head"], e["leaf"]) for a in ARTIFACTS.values() for e in a["entries"] if e.get("withheld")]
+    assert held == [("ஆலோசனை", 10)]
 
 
 # --- engine wiring ---
 
+def _run(engine, word, include):
+    return asyncio.run(engine.analyze(word, word, include=include))
+
+
 def test_engine_hit_surfaces_applicable_equivalents(tmp_path):
-    data_dir, sublists = _fixture_dir(tmp_path)
-    e = Engine(equivalent_sources=[SanskritToPureTamilAdapter(data_dir, sublists)])
-    a = asyncio.run(e.analyze("அகராதி", "அகராதி", include=["native_equivalent"]))
+    e = Engine(equivalent_sources=[PavanarNeelambikaiAdapter(_fixture_dir(tmp_path))])
+    a = _run(e, "அகராதி", ["native_equivalent"])
     assert a.native_equivalent.applicable is True
-    assert a.native_equivalent.candidates[0].equivalent == "அகரவரிசை"
     assert a.native_equivalent.candidates[0].attestation == "attested"
-    assert not any(g.field == "native_equivalent" for g in a.gaps)  # a hit is not a gap
+    assert "prescriptive" in a.native_equivalent.note
+    assert not any(g.field == "native_equivalent" for g in a.gaps)
+
+
+def test_real_lexicon_sources_carry_their_registry_grade():
+    e = Engine(equivalent_sources=[PavanarNeelambikaiAdapter()])
+    a = _run(e, "சந்திரன்", ["origin", "native_equivalent"])
+    assert [s.grade for s in a.native_equivalent.sources] == ["B", "B"]
+    assert a.origin.is_native is False and a.origin.borrowed_from is None
 
 
 def test_engine_miss_is_applicable_false_with_gap(tmp_path):
-    data_dir, sublists = _fixture_dir(tmp_path)
-    e = Engine(equivalent_sources=[SanskritToPureTamilAdapter(data_dir, sublists)])
-    a = asyncio.run(e.analyze("மரம்", "மரம்", include=["native_equivalent"]))
+    e = Engine(equivalent_sources=[PavanarNeelambikaiAdapter(_fixture_dir(tmp_path))])
+    a = _run(e, "மரம்", ["native_equivalent"])
     assert a.native_equivalent.applicable is False
     assert any(g.field == "native_equivalent" for g in a.gaps)
 
 
 def test_engine_no_source_still_gaps():
-    a = asyncio.run(Engine().analyze("அகராதி", "அகராதி", include=["native_equivalent"]))
+    a = _run(Engine(), "அகராதி", ["native_equivalent"])
     assert a.native_equivalent.applicable is False
     assert any(g.field == "native_equivalent" for g in a.gaps)
-
-
-# --- real vendored data smoke test ---
-
-def test_real_i2pt_known_hit_and_miss():
-    ad = SanskritToPureTamilAdapter()  # real config.EQUIVALENTS_DIR
-    hit = asyncio.run(ad.lookup("அகராதி"))
-    assert isinstance(hit, AdapterResult) and hit.fields["candidates"]
-    assert all(c["source"] and c["attestation"] == "attested" for c in hit.fields["candidates"])
-    miss = asyncio.run(ad.lookup("மரம்"))
-    assert isinstance(miss, NoEntry)
 
 
 # --- homograph gating (D-015, Session 3) -------------------------------------------------------
@@ -136,10 +181,9 @@ _INHERITED = {"relation": "inherited", "is_native": True, "source_lang": "dra-pr
               "certainty": "stated", "citation": "u"}
 
 
-def _engine(tmp_path, ety):
-    data_dir, sublists = _fixture_dir(tmp_path)
-    return Engine(equivalent_sources=[SanskritToPureTamilAdapter(data_dir, sublists)],
-                  etymology_sources=[_StubEtymology(ety)])
+def _engine(tmp_path, ety, **kw):
+    return Engine(equivalent_sources=[PavanarNeelambikaiAdapter(_fixture_dir(tmp_path))],
+                  etymology_sources=[_StubEtymology(ety)], **kw)
 
 
 def test_homograph_keeps_the_equivalents_of_its_borrowed_sense(tmp_path):
@@ -153,23 +197,30 @@ def test_homograph_keeps_the_equivalents_of_its_borrowed_sense(tmp_path):
     assert a.native_equivalent.candidates[0].equivalent == "அகரவரிசை"
 
 
-def test_wholly_native_word_still_skips_the_equivalent_lookup(tmp_path):
-    """The homograph exception must not disable the native short-circuit for ordinary words."""
-    a = asyncio.run(_engine(tmp_path, _INHERITED).analyze(
-        "அகராதி", "அகராதி", include=["origin", "native_equivalent"]))
+def test_an_unlisted_native_word_needs_no_equivalent(tmp_path):
+    a = _run(_engine(tmp_path, _INHERITED), "மரம்", ["origin", "native_equivalent"])
     assert a.origin.is_native is True and a.origin.senses == []
     assert a.native_equivalent.applicable is False
     assert "no borrowed equivalent applies" in a.native_equivalent.note
+    assert not any(g.field == "native_equivalent" for g in a.gaps)
+
+
+def test_a_listed_word_with_a_native_etymology_shows_both(tmp_path):
+    """Hiding the candidates would hide that the sources disagree."""
+    a = _run(_engine(tmp_path, _INHERITED), "அகராதி", ["origin", "native_equivalent"])
+    assert a.origin.is_native is True
+    assert a.native_equivalent.applicable is True
+    assert "sources disagree" in a.native_equivalent.note
 
 
 def test_homograph_headword_falls_back_to_its_borrowed_senses_equivalents(tmp_path):
-    """S2PT is keyed on borrowed HEADWORDS, so it has no கார் row — கார் is a native word that
+    """The lexicon is keyed on borrowed HEADWORDS, so it can miss கார் — கார் is a native word that
     merely shares its form with English 'car'. suggest_native_equivalent must still answer, from
     the synonyms listed under that borrowed sense (Saran's ruling, 2026-08-05)."""
     ety = dict(_AMBIGUOUS)
     ety["senses"] = [dict(_AMBIGUOUS["senses"][0], synonyms=[]),
                      dict(_AMBIGUOUS["senses"][1], synonyms=["மகிழுந்து", "ரோடு"])]
-    # "மரம்" is deliberately NOT in the S2PT fixture, so the fallback is what answers
+    # "மரம்" is deliberately NOT in the lexicon fixture, so the fallback is what answers
     a = asyncio.run(_engine(tmp_path, ety).analyze(
         "மரம்", "மரம்", include=["origin", "native_equivalent"]))
     assert a.origin.class_ == "இயற்சொல்"
@@ -177,3 +228,32 @@ def test_homograph_headword_falls_back_to_its_borrowed_senses_equivalents(tmp_pa
     assert [c.equivalent for c in a.native_equivalent.candidates] == ["மகிழுந்து"], \
         "ரோடு is itself English and must not surface"
     assert not any(g.field == "native_equivalent" for g in a.gaps)
+
+
+def test_sense_alternatives_can_be_switched_off(tmp_path):
+    """The alpha contract: equivalents come only from the pinned lexicon."""
+    ety = dict(_AMBIGUOUS)
+    ety["senses"] = [_AMBIGUOUS["senses"][0], dict(_AMBIGUOUS["senses"][1], synonyms=["மகிழுந்து"])]
+    a = _run(_engine(tmp_path, ety, sense_alternatives=False), "மரம்", ["origin", "native_equivalent"])
+    assert a.origin.senses and all(s.tamil_alternatives == [] for s in a.origin.senses)
+    assert a.native_equivalent.candidates == []
+
+
+def test_a_failed_etymology_lookup_is_a_visible_gap():
+    """A 429 from Wiktionary must not look like "no etymology exists"."""
+    class Failing:
+        name, tier = "stub etymology", "evolving"
+
+        def __init__(self, reason):
+            self.reason = reason
+
+        async def lookup(self, word):
+            return NoEntry(source=self.name, reason=self.reason)
+
+    for reason, visible in (("error", True), ("timeout", True), ("no_entry", False)):
+        a = _run_enriched(Engine(etymology_sources=[Failing(reason)]), "மரம்")
+        assert any("lookup failed" in g.note for g in a.gaps) is visible
+
+
+def _run_enriched(engine, word):
+    return asyncio.run(engine.analyze(word, word, include=["origin"], allow_enrichment=True))

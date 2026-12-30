@@ -115,8 +115,9 @@ class SuggestNativeEquivalentInput(BaseModel):
 async def suggest_native_equivalent(params: SuggestNativeEquivalentInput) -> str:
     """Use this whenever asked for the pure-Tamil / தனித்தமிழ் equivalent of a borrowed, Sanskrit, or
     English word (e.g. அகராதி → அகரமுதலி/அகரவரிசை) — don't coin one from memory. Returns only ATTESTED
-    equivalents from named community glossaries (Sanskrit-To-Pure-Tamil); every candidate carries its
-    attestation source, and an invented coinage never surfaces.
+    equivalents from the pinned Pavanar–Neelambikai தனித்தமிழ் lexicon; every candidate cites its artifact and
+    leaf, and an invented coinage never surfaces. These are prescriptive works: present candidates as
+    attested alternatives, not as the only correct modern word.
 
     A word with no attested equivalent (or a native word not in the lists) returns
     applicable=false with an honest gap — origin classification (Phase 2) will tighten this.
@@ -167,8 +168,8 @@ class ClassifyOriginInput(BaseModel):
 async def classify_origin(params: ClassifyOriginInput) -> str:
     """Use this whenever asked whether a Tamil word is native or borrowed, or for its origin class —
     இயற்சொல் (native), வடசொல் (Sanskrit), or loanword. Grounded in Tamil orthography (Grantha letters,
-    Tholkappiyam முதல்/இறுதி எழுத்து rules), the native ThamizhiMorph FST parse, and S2PT
-    borrowed-word attestation — more reliable than judging native-vs-borrowed from memory.
+    Tholkappiyam முதல்/இறுதி எழுத்து rules), the native ThamizhiMorph FST parse, and listing
+    as a borrowed word in the Pavanar–Neelambikai lexicon (which never names a source language) — more reliable than judging native-vs-borrowed from memory.
 
     HONEST BOUNDARY: திரிசொல் (literary) and திசைச்சொல் (regional) need lexical/dialectal corpus
     knowledge unavailable offline and are never guessed — when the signals can't ground a class,

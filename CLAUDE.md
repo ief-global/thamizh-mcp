@@ -36,21 +36,22 @@ The quality sweep is the honest read on quality. Its expected labels are assessm
 authority. It must build the engine with `default_engine()`: a hand-built `Engine` omits the verb
 paradigm fallback and irregular verbs then look like FST gaps.
 
-`deploy/` holds an example systemd unit for running the web head as a service; adjust its user and
-paths for your host.
+`deploy/` holds example systemd units for the web head and the alpha API; adjust user and paths for
+your host. The API's runbook is `docs/runbook-alpha.md`.
 
 ## Layout
 
 ```
 src/thamizh_mcp/
   server.py        MCP head: the tool definitions
+  api.py           alpha REST API: token-gated, no retention, no network by default (docs/api.md)
   web.py, static/  web/REST head (same engine, no engine-specific code)
   schema.py        the output contract (WordAnalysis, Formation, Origin, SourceRef, Gap …)
   core/            engine.py (orchestration), punarchi.py (round-trip join/split),
                    classical.py (verse lookup), sources.py (grade/licence registry),
                    classifier.py (origin), decoder.py (FST tags → grammar)
   adapters/        one per source: thamizhimorph.py (FST), paradigms.py, wiktionary.py,
-                   etymology.py, equivalents.py (S2PT), loanwords.py …
+                   etymology.py, equivalents.py (Pavanar–Neelambikai), loanwords.py …
   store/           SQLite knowledge cache with per-claim provenance
 data/
   classical/       pinned Tholkappiyam, Nannūl and commentaries (verse-addressable JSON)
@@ -61,8 +62,8 @@ scripts/           CLIs, quality sweep, builders that (re)produce data/classical
 tests/             pytest; guards that enforce the design rules below
 ```
 
-One engine, three heads (MCP, web/REST, CLI). A feature belongs in the engine; a head only
-serializes.
+One engine, four heads (MCP, web/REST, alpha API, CLI), all wired by `engine.build_engine()`. A feature
+belongs in the engine; a head only serializes.
 
 **MCP tools:** `analyze_word` (entry point) · `get_root` · `explain_formation` · `explain_grammar` ·
 `classify_origin` · `get_meaning` · `suggest_native_equivalent` · `enrich_word` · `refresh_sources`.
@@ -71,8 +72,8 @@ serializes.
 
 | Tier | Sources | Used for |
 |---|---|---|
-| Anchor | ThamizhiMorph FST (`flookup`), curated verb paradigms, pinned classical texts, cited rule tables | root, grammar, formation, citations |
-| Evolving | ta.wiktionary (meanings), en.wiktionary (etymology), S2PT (equivalents, provisional) | meaning, origin, equivalents — evidence, not authority |
+| Anchor | ThamizhiMorph FST (`flookup`), curated verb paradigms, pinned classical texts, cited rule tables, Pavanar–Neelambikai lexicon | root, grammar, formation, citations, equivalents |
+| Evolving | ta.wiktionary (meanings), en.wiktionary (etymology) | meaning, origin — evidence, not authority |
 | Store | local SQLite (`data/knowledge.sqlite3`, gitignored) | per-claim cache with source, tier, retrieval date |
 
 - Every `SourceRef` carries a **grade** (A–D, evidential) and a **redistribution** mode (legal). These
@@ -98,9 +99,11 @@ classical commentary states it) > `scholar` (தேவநேயப் பாவ�
 
 Orthography (Grantha letters, initial/final letter rules) can prove a word is **not native**, but
 never which language it came from; that needs an attested source (en.wiktionary etymology
-templates). Origin is per-**sense**: one headword can have a native and a borrowed sense, and both
-are reported (`Origin.senses[]`), with the Tamil sense leading at headword level. A word with no
-evidence either way is currently assumed native; that is a known weakness (see Open work).
+templates). A listing in the Pavanar–Neelambikai lexicon is evidence that a word was treated as
+borrowed; it never sets `borrowed_from` (D-032). Origin is per-**sense**: one headword can have a
+native and a borrowed sense, and both are reported (`Origin.senses[]`), with the Tamil sense leading
+at headword level. A word with no evidence either way is currently assumed native; that is a known
+weakness (see Open work).
 
 ## Design rules — do not violate
 
