@@ -156,6 +156,12 @@ weakness (see Open work).
 - A change that alters what the server claims about Tamil grammar needs its source cited in the PR.
   Grammar decisions are recorded in the design repo's `DECISIONS.md`; propose new ones there.
 
+- **Critic review.** A PR that changes product behaviour needs the critic's sign-off before it merges.
+  When you open one, write a short review request, specific to that PR, in the design repo's
+  `docs/critique/requests/`, and give the text to the project owner. The parts are listed in
+  `docs/critique/README.md` there. The product contract (`docs/product/PRODUCT-CONTRACT.md`) is never
+  changed silently: question it with a reason, in the request.
+
 See `CONTRIBUTING.md` for the full guide.
 
 ## Open work
