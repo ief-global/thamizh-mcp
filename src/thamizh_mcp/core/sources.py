@@ -2,10 +2,10 @@
 
 WHY THIS EXISTS. Licence and quality facts used to live in three prose locations: LICENSING.md,
 data/PINS.md and per-adapter docstrings. Nothing checked that a shipped adapter had been through any
-of them, and nothing in `src/` could read them. The cost was concrete: the S2PT word lists were
-quietly load-bearing for weeks under a "MIT" claim that had no basis upstream. The defect was not
-that S2PT is a weak source — weak sources are fine — but that its weakness was not DECLARED
-anywhere a machine could check.
+of them, and nothing in `src/` could read them. The cost was concrete: a community word
+list (since retired, D-032) was load-bearing for weeks under a licence claim that had no basis
+upstream. The defect was not that the source was weak — weak sources are fine — but that its
+weakness was not DECLARED anywhere a machine could check.
 
     Authenticity comes from every claim carrying a graded, citable provenance the user can
     check. NOT from every source being impeccable.
@@ -55,7 +55,11 @@ def grades() -> dict[str, dict]:
 def _by_name() -> dict[str, str]:
     """Adapter `name` string → registry key. The adapter's own name is the join key, so a rename
     that misses the registry surfaces as an unregistered source rather than silently passing."""
-    return {e["name"]: k for k, e in all_sources().items() if e.get("name")}
+    out = {e["name"]: k for k, e in all_sources().items() if e.get("name")}
+    # One logical source may ship as several artifacts, each cited under its own name (D-032).
+    for k, e in all_sources().items():
+        out.update({alias: k for alias in e.get("aliases", [])})
+    return out
 
 
 def entry(source_name: str) -> Optional[dict]:

@@ -4,7 +4,7 @@
   "built_by": "scripts/build_english_loans.py",
   "min_attestations": 2,
   "gate": "only words failing a Tholkappiyam முதல்/இறுதி எழுத்து rule or carrying a Grantha letter are included — the rules prove NON-nativeness, which is what licenses naming a source language (D-015). Ungated the method mislabels native words (கார் -> car).",
-  "excluded": "S2PT வடசொல் headwords, so Sanskrit words English also borrowed (ராஜா -> raja) are not relabelled English.",
+  "excluded": "headwords of Neelambikai's வடசொல் list (artifact B, D-032) and a short hand list (INDIC_ALSO_ENGLISH), so Indic words English also borrowed (ராஜா -> raja) are not relabelled English.",
   "licence": "CC BY-SA 4.0 — inherited from Google Dakshina. NOT Apache-2.0. Attribution travels with any claim derived from this file.",
   "sources": [
    {

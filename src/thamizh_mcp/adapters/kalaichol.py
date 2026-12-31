@@ -1,6 +1,6 @@
-"""Native-equivalent sources (objective 5): TVA/govt கலைச்சொல் glossaries (ANCHOR) +
-Sanskrit-To-Pure-Tamil / தனித்தமிழ் lists (EVOLVING, provisional). HARD RULE: every candidate carries its
-attestation source; unsourced candidates are dropped in merge; purist coinages marked
+"""Native-equivalent sources (objective 5): TVA/govt கலைச்சொல் glossaries (ANCHOR),
+not wired yet. The live source is the Pavanar–Neelambikai lexicon (equivalents.py). HARD RULE: every
+candidate carries its attestation source; unsourced candidates are dropped in merge; purist coinages marked
 attestation="proposed". No attested equivalent → empty candidates + note, never an invention."""
 from __future__ import annotations
 

@@ -18,12 +18,17 @@ ThamizhiMorph -- Tamil morphological analyser (finite-state transducers in data/
            "ThamizhiMorph: A morphological parser for the Tamil language."
            Machine Translation, Springer. DOI: 10.1007/s10590-021-09261-5
 
-Indic-To-Pure-Tamil -- native-equivalent word lists (data/equivalents/indic-to-pure-tamil/)
-  Source : https://github.com/narVidhai/Indic-To-Pure-Tamil
-  Pin    : f734646675579d3d3eb8d44b288f6a13701feaa9 (retrieved 2026-07-02)
-  License: MIT -- cleared for use and redistribution with attribution (2026-07-26).
-           Upstream aggregates openly-licensed community word lists. May be
-           superseded later by higher-quality authenticated sources; see LICENSING.md.
+Pavanar–Neelambikai தனித்தமிழ் lexicon -- native equivalents (data/equivalents/pavanar-neelambikai/)
+  A      : தேவநேய பாவாணரின் தூய தமிழ் சொற்கள். Pavanar's words, compiled by
+           வள்ளுவர் வள்ளலார் வட்டம். No date given.
+           https://archive.org/details/20200702_20200702_0523
+  B      : வடசொல் தமிழ் அகர வரிசைச் சுருக்கம், by தி. நீலாம்பிகையம்மையார்
+           (T. Neelambikai Ammaiyar), தமிழ்ப் பாதுகாப்புக் கழகம், 1938. Electronic
+           compilation by இரா. துரைப்பாண்டி and இரா. சுகுணா தேவி.
+           https://archive.org/details/vvv_20200701_20200701_2034
+  Pin    : sha256 of both files in data/PINS.md
+  License: CC0 1.0, as declared in the archive.org item metadata by a third-party
+           uploader. It is not a release by the publisher. See LICENSING.md.
 
 foma / flookup -- finite-state toolkit (runtime dependency; NOT redistributed here)
   Version: 0.10.0

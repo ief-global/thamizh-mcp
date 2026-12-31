@@ -1,0 +1,32 @@
+# Alpha REST API as a service. Setup, TLS and rollback: docs/runbook-alpha.md.
+# The user and paths are examples; adjust them for your host.
+
+[Unit]
+Description=Thamizh MCP alpha REST API
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=thamizh
+Group=thamizh
+WorkingDirectory=/opt/thamizh-mcp
+EnvironmentFile=/etc/thamizh-api/env
+ExecStart=/opt/thamizh-mcp/.venv/bin/thamizh-api
+Restart=on-failure
+RestartSec=3
+
+# It writes nothing, so it may write nowhere. Core dumps could hold a word or a token.
+LimitCORE=0
+NoNewPrivileges=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectSystem=strict
+ProtectHome=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+CapabilityBoundingSet=
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+
+[Install]
+WantedBy=multi-user.target
