@@ -1,7 +1,7 @@
 {
-  "comment": "D-017 — the systemic source registry. Every grounding source this server can cite, with its evidential GRADE and its legal REDISTRIBUTION MODE recorded as INDEPENDENT axes (D-016). Before this file the licence facts lived in three places — LICENSING.md prose, data/PINS.md tables and per-adapter docstrings — and nothing checked that a shipped adapter had been through any of them. S2PT was quietly load-bearing for weeks under a licence claim ('MIT') that turned out to have no basis. The failure was not that S2PT is a weak source; it is that its weakness was not DECLARED anywhere a machine could read. Framing to keep: authenticity comes from every claim carrying a graded, citable provenance the user can check — NOT from every source being impeccable. A grade D source is fine to ship, as long as the answer says it is grade D.",
+  "comment": "D-017 — the systemic source registry. Every grounding source this server can cite, with its evidential GRADE and its legal REDISTRIBUTION MODE recorded as INDEPENDENT axes (D-016). Before this file the licence facts lived in three places — LICENSING.md prose, data/PINS.md tables and per-adapter docstrings — and nothing checked that a shipped adapter had been through any of them. A community word list, retired since (D-032), was quietly load-bearing for weeks under a licence claim that turned out to have no basis. The failure was not that it was a weak source; it is that its weakness was not DECLARED anywhere a machine could read. Framing to keep: authenticity comes from every claim carrying a graded, citable provenance the user can check — NOT from every source being impeccable. A grade D source is fine to ship, as long as the answer says it is grade D.",
   "schema_version": 1,
-  "updated": "2026-08-11",
+  "updated": "2026-12-30",
   "authoritative_prose": "LICENSING.md is the human-readable position and remains authoritative for REASONING. This file is authoritative for the machine-checkable FACTS (grade, cap, licence, mode). If they disagree, that is a bug — tests/test_sources_registry.py exists to keep them from drifting apart.",
 
   "grades": {
@@ -160,7 +160,7 @@
     "en_wiktionary_etymology": {
       "name": "English Wiktionary (etymology)",
       "adapter": "thamizh_mcp.adapters.etymology.EnWiktionaryEtymologyAdapter",
-      "used_by": ["core/classifier.py (origin — evaluated FIRST, outranks S2PT)"],
+      "used_by": ["core/classifier.py (origin — evaluated FIRST, outranks a lexicon listing)"],
       "authority": null,
       "tier": "evolving",
       "grade": "C",
@@ -174,25 +174,29 @@
       "supersession": null,
       "notes": "Read per ===Etymology N=== block, one per SENSE (D-015): ranking templates across the whole section picked `bor` over `inh` every time and labelled four core native words வடசொல். A cached etymology is a PARSE, not raw source — clear the cache after any adapter change or the sweep measures stale data."
     },
-    "s2pt": {
-      "name": "Sanskrit-To-Pure-Tamil (community தனித்தமிழ் lists)",
-      "adapter": "thamizh_mcp.adapters.equivalents.SanskritToPureTamilAdapter",
-      "used_by": ["core/classifier.py (வடசொல் membership evidence)", "suggest_native_equivalent"],
+    "pavanar_neelambikai": {
+      "name": "Pavanar–Neelambikai தனித்தமிழ் lexicon",
+      "aliases": [
+        "Pavanar–Neelambikai தனித்தமிழ் lexicon (A: தேவநேய பாவாணரின் தூய தமிழ் சொற்கள்)",
+        "Pavanar–Neelambikai தனித்தமிழ் lexicon (B: வடசொல் தமிழ் அகர வரிசைச் சுருக்கம்)"
+      ],
+      "adapter": "thamizh_mcp.adapters.equivalents.PavanarNeelambikaiAdapter",
+      "used_by": ["suggest_native_equivalent and the native_equivalent section (candidates)", "core/classifier.py (evidence that a headword was treated as borrowed; never a source language)", "scripts/build_english_loans.py (exclusion list)"],
       "authority": null,
-      "tier": "evolving",
-      "grade": "D",
-      "licence": "UNSTATED — no LICENSE file and no terms in the README.",
-      "licence_status": "unstated",
-      "redistribution": "serve-with-attribution",
+      "tier": "anchor",
+      "grade": "B",
+      "licence": "CC0 1.0 Universal, as declared in the archive.org item metadata (licenseurl) of both artifacts. Both are third-party uploads; this is not a release by the publisher.",
+      "licence_status": "stated",
+      "redistribution": "redistribute",
       "attribution_required": true,
-      "attribution": "github.com/narVidhai/Sanskrit-To-Pure-Tamil-Dictionary",
-      "maintenance": "unmaintained — last upstream commit 2020",
-      "pin": "github.com/narVidhai/Sanskrit-To-Pure-Tamil-Dictionary @ f734646675579d3d3eb8d44b288f6a13701feaa9; retrieved 2026-07-02",
+      "attribution": "A: Pavanar's words, compiled by வள்ளுவர் வள்ளலார் வட்டம் (தேவநேய பாவாணரின் தூய தமிழ் சொற்கள்). B: தி. நீலாம்பிகையம்மையார் (T. Neelambikai Ammaiyar), வடசொல் தமிழ் அகர வரிசைச் சுருக்கம், தமிழ்ப் பாதுகாப்புக் கழகம், 1938; electronic compilation by இரா. துரைப்பாண்டி and இரா. சுகுணா தேவி. CC0 asks for no attribution; we give it because provenance is the product.",
+      "maintenance": "stable — two pinned files of fixed works; drift detectable via scripts/build_pavanar_neelambikai.py --verify",
+      "pin": "archive.org 20200702_20200702_0523 (A) and vvv_20200701_20200701_2034 (B); PDF sha256 in data/PINS.md and the builder",
       "supersession": {
-        "intent": "Marked for supersession by authenticated sources — TVA / government கலைச்சொல் glossaries and comparable gold sources. The SourceAdapter seam makes it a drop-in swap.",
-        "blocked_on": "an authenticated equivalent source being wired (see kalaichol)"
+        "intent": "B is an abridgement of the author's larger lexicon, which is accepted as the later primary Neelambikai source (D-033) and will leave B as a secondary witness.",
+        "blocked_on": "a page-verified transcription of the full work"
       },
-      "notes": "⚠️ THE ONE GENUINE LICENCE GAP WE SHIP, and the source that motivated this registry. A 'MIT' claim was carried for weeks and WITHDRAWN 2026-08-08 — sibling repos in the same org do carry MIT, which suggests omission rather than intent to restrict, but an omission is not a grant. Its own four upstreams are scraped community sites with unstated terms. Grade D caps it at 0.55, the lowest committing score, and the evidence string names the weakness in the answer itself. Never cite it as a settled licence; never call it an anchor."
+      "notes": "D-032. The source of record for native-equivalent candidates and for evidence that a headword was treated as a borrowing. Not a grammar authority, not a meaning dictionary, not an etymology: membership never sets borrowed_from. Prescriptive works, so a candidate is an attested alternative, not a statement of current usage. A is a compilation with no per-entry citation to Pavanar's own books. Cite the artifact and leaf, never the combined label alone. Grade B is the design repo's reading of the rubric."
     },
     "madras_tamil_lexicon": {
       "name": "Madras Tamil Lexicon",
@@ -228,7 +232,7 @@
       "pin": "not yet pinned — snapshot is a queued network task",
       "supersession": null,
       "adapter_status": "stub — raises NotImplementedError",
-      "notes": "The intended authenticated replacement for S2PT's job. Licence resolved 2026-11-24 (D-021): CC BY-SA 4.0, so TVA-derived data may ship with attribution and stays share-alike, never Apache-2.0. TVA's own servers are unreliable; read from the archive.org mirror (archive.org/details/TamilVirtualAcademy) when tamilvu.org is down."
+      "notes": "A second, terminological source of equivalents, beside the Pavanar–Neelambikai lexicon. Licence resolved 2026-11-24 (D-021): CC BY-SA 4.0, so TVA-derived data may ship with attribution and stays share-alike, never Apache-2.0. TVA's own servers are unreliable; read from the archive.org mirror (archive.org/details/TamilVirtualAcademy) when tamilvu.org is down."
     },
     "tholkappiyam_sol_urai": {
       "name": "Tholkappiyam சொல்லதிகாரம் — classical commentaries (நச்சினார்க்கினியர், இளம்பூரணர், சேனாவரையர்)",

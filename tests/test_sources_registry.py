@@ -2,7 +2,7 @@
 
 The defect this closes is not "we shipped a weak source". Weak sources are fine, and the project's
 framing is explicit that authenticity comes from every claim carrying a graded, citable provenance
-the user can check, not from every source being impeccable. The defect was that S2PT's weakness was
+the user can check, not from every source being impeccable. The defect was that a source's weakness was
 not declared anywhere a machine could read: it was load-bearing for weeks under a "MIT" claim with
 no basis upstream, and nothing in the suite could notice.
 
@@ -16,6 +16,7 @@ from __future__ import annotations
 import importlib
 import inspect
 import json
+import re
 import pkgutil
 from pathlib import Path
 
@@ -61,7 +62,7 @@ def test_adapters_were_discovered():
 @pytest.mark.parametrize("cls", _adapter_classes(), ids=lambda c: c.__name__)
 def test_every_shipped_adapter_has_a_registry_entry(cls):
     """THE assertion of D-017. A source reaching users without a registry entry is exactly the
-    S2PT situation: in use, load-bearing, and undescribed."""
+    failure to prevent: in use, load-bearing, and undescribed."""
     e = sources.entry(cls.name)
     assert e is not None, (
         f"{cls.__name__} ships as '{cls.name}' but has no entry in data/sources.json. "
@@ -121,14 +122,19 @@ def test_cap_never_raises_a_confidence():
     assert sources.cap("Nannūl", 0.99) <= sources.cap_for("Nannūl")
 
 
-def test_s2pt_stays_capped_at_the_lowest_committing_score():
-    """The classifier emits 0.55 for an S2PT-backed வடசொல் claim and LICENSING.md commits to that
-    number in prose. Pinned here so a grade change cannot quietly raise it."""
-    s2pt = sources.entry("Sanskrit-To-Pure-Tamil (community தனித்தமிழ் lists)")
-    assert s2pt["grade"] == "D"
-    assert sources.cap_for(s2pt["name"]) == 0.55
-    assert s2pt["licence_status"] == "unstated"
-    assert s2pt["supersession"] and s2pt["supersession"]["intent"]
+LEXICON = "Pavanar–Neelambikai தனித்தமிழ் lexicon"
+
+
+def test_each_lexicon_artifact_name_resolves_to_the_one_registry_entry():
+    """One logical source, two artifacts cited separately (D-032). The names in answers come from
+    the pinned files, so a changed title must fail here rather than ship an ungraded source."""
+    from thamizh_mcp import config
+    from thamizh_mcp.adapters.equivalents import load_artifacts
+    arts = load_artifacts(config.EQUIVALENTS_DIR)
+    assert [a.id for a in arts] == ["A", "B"]
+    for a in arts:
+        assert sources.entry(a.name) == sources.entry(LEXICON)
+    assert sources.entry(LEXICON)["grade"] == "B"
 
 
 def test_grade_and_redistribution_are_independent_axes():
@@ -150,11 +156,12 @@ def test_grade_and_redistribution_are_independent_axes():
 
 
 def test_annotate_stamps_grade_licence_and_mode():
-    ref = SourceRef(name="Sanskrit-To-Pure-Tamil (community தனித்தமிழ் lists)", tier="evolving")
+    ref = SourceRef(name="Tamil Wiktionary", tier="evolving")
     sources.annotate(ref)
-    assert ref.grade == "D"
+    e = sources.entry("Tamil Wiktionary")
+    assert ref.grade == e["grade"]
     assert ref.redistribution == "serve-with-attribution"
-    assert ref.licence and "UNSTATED" in ref.licence.upper()
+    assert ref.licence and "CC BY-SA" in ref.licence
 
 
 def test_annotate_leaves_an_unregistered_ref_alone():
@@ -164,10 +171,12 @@ def test_annotate_leaves_an_unregistered_ref_alone():
     assert ref.grade is None and ref.licence is None
 
 
-def test_describe_names_the_licence_gap_out_loud():
-    """A user asking 'on whose authority?' should be told the licence is unstated, not left to
-    infer it from a confidence number."""
-    text = sources.describe("Sanskrit-To-Pure-Tamil (community தனித்தமிழ் lists)")
+def test_describe_names_a_licence_gap_out_loud(monkeypatch):
+    """A user asking 'on whose authority?' should be told a licence is unstated, not left to
+    infer it. No shipped source has that gap today, so the entry is synthetic."""
+    fake = dict(sources.entry(LEXICON), grade="D", licence_status="unstated")
+    monkeypatch.setattr(sources, "entry", lambda name: fake)
+    text = sources.describe("x")
     assert "grade D" in text and "UNSTATED" in text
 
 
@@ -180,9 +189,31 @@ def test_registry_agrees_with_licensing_md_on_the_share_alike_sources():
         e = sources.entry(name)
         assert "CC BY-SA" in e["licence"], f"{name}: registry lost the share-alike licence"
         assert e["redistribution"] == "serve-with-attribution"
-    assert "unstated upstream" in prose, (
-        "LICENSING.md no longer records the S2PT gap the registry still declares")
+    assert LEXICON in prose and "CC0" in prose and "CC0" in sources.entry(LEXICON)["licence"]
     tva = sources.entry("TVA கலைச்சொல்")
     assert "CC BY-SA 4.0" in tva["licence"] and tva["redistribution"] == "serve-with-attribution"
     assert "Tamil Virtual Academy" in prose and "D-021" in prose, (
         "the registry declares TVA as CC BY-SA 4.0 (D-021) but LICENSING.md does not record why")
+
+
+# Split so that this guard does not match itself.
+_RETIRED = re.compile("[si]2" "pt|(sanskrit|indic)-to-" "pure|sanskrit" "topure", re.IGNORECASE)
+
+
+def test_the_retired_equivalents_source_is_gone_from_every_path():
+    """D-032 retired the earlier community word lists: no adapter, data file, test, doc or fallback
+    may use or name them."""
+    root = REGISTRY_FILE.parents[1]
+    suffixes = {".py", ".json", ".md", ".html", ".toml", ".csv", ".yml", ".service", ".cff", ""}
+    skip = {".git", ".venv", "__pycache__", ".pytest_cache", "build", "dist", ".claude"}
+    hits = []
+    for path in root.rglob("*"):
+        rel = path.relative_to(root)
+        if skip & set(rel.parts):
+            continue
+        if _RETIRED.search(str(rel)):
+            hits.append(str(rel))
+        elif path.is_file() and path.suffix in suffixes:
+            if _RETIRED.search(path.read_text("utf-8", errors="ignore")):
+                hits.append(str(rel))
+    assert hits == []

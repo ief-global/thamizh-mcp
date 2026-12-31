@@ -33,6 +33,7 @@ class Engine:
         morph_fallback: Optional[SourceAdapter] = None,
         etymology_sources: Sequence[SourceAdapter] = (),
         loanword_sources: Sequence[SourceAdapter] = (),
+        sense_alternatives: bool = True,
     ):
         self.morph = morph
         self.morph_fallback = morph_fallback   # curated paradigms — used only on an FST miss
@@ -44,6 +45,9 @@ class Engine:
         # Attested-English-romanization evidence. Offline anchor artifact; consulted only
         # where orthography already proved non-nativeness (see core/classifier.py).
         self.loanword_sources = list(loanword_sources)
+        # Per-sense `tamil_alternatives` mined from en.wiktionary synonyms. The alpha API switches
+        # them off (product contract): its equivalents come only from the pinned lexicon.
+        self.sense_alternatives = sense_alternatives
         self.store = store
         self._fixtures: Optional[frozenset] = None   # eval-fixture words, loaded lazily
 
@@ -228,7 +232,7 @@ class Engine:
 
         FST native-parse signal: reuse the morphology run if it already happened; else query the
         FST directly. None means the FST is unavailable (no foma) — the native signal is absent,
-        not False. S2PT membership is the borrowed-attestation signal.
+        not False. A Pavanar–Neelambikai listing is the borrowed-attestation signal.
         """
         if a.all_analyses:
             fst_native: Optional[bool] = True
@@ -242,16 +246,20 @@ class Engine:
                 fst_native = isinstance(fb, AdapterResult) and bool(fb.fields.get("all_analyses"))
         else:
             fst_native = None
-        in_s2pt = await self._word_in_s2pt(normalized)
-        etymology = await self._etymology(normalized, allow_enrichment, force_refresh)
+        gold = await self._gold_listing(normalized)
+        etymology = await self._etymology(a, normalized, allow_enrichment, force_refresh)
         if etymology is not None:
             a.sources.append(SourceRef(
                 name="English Wiktionary (etymology)", tier="evolving",
                 ref=etymology.get("citation"), retrieved=etymology.get("retrieved")))
         english_loan = await self._english_loan(a, normalized)
-        return classifier.classify_origin(normalized, fst_native_parse=fst_native,
-                                          in_s2pt=in_s2pt, etymology=etymology,
-                                          english_loan=english_loan)
+        origin = classifier.classify_origin(normalized, fst_native_parse=fst_native,
+                                            gold_listing=gold, etymology=etymology,
+                                            english_loan=english_loan)
+        if not self.sense_alternatives:
+            for sense in origin.senses:
+                sense.tamil_alternatives = []
+        return origin
 
     async def _english_loan(self, a: WordAnalysis, normalized: str) -> Optional[dict]:
         """Attested English romanization, or None. Offline artifact — no network, no cache needed."""
@@ -262,13 +270,15 @@ class Engine:
                 return res.fields["english_loan"]
         return None
 
-    async def _etymology(self, normalized: str, allow_enrichment: bool,
+    async def _etymology(self, a: WordAnalysis, normalized: str, allow_enrichment: bool,
                          force_refresh: bool = False) -> Optional[dict]:
         """Cached-then-pulled source-language evidence; None when unavailable.
 
         Same self-enriching shape as meaning: serve the cached claim, else pull once and write back,
         so the store gets better with use and a repeat query costs no network. Absence is never an
-        error — the classifier simply falls back to the offline orthographic rules.
+        error — the classifier simply falls back to the offline orthographic rules. A FAILED lookup
+        is different from an absent entry: it is recorded as a gap, so that an origin resting on
+        offline evidence alone does not look like one the etymology source had confirmed.
         """
         # force_refresh must reach here, not just meaning: a cached etymology is a PARSE of the
         # page, so an adapter upgrade (per-sense parsing, D-015) leaves old-shape dicts served
@@ -292,55 +302,59 @@ class Engine:
                         field="etymology", value=res.fields, source=ref.name, tier=res.tier,
                         retrieved=ref.retrieved or _dt.date.today().isoformat())])
                 return ety
+            if res.reason in ("error", "timeout"):
+                a.gaps.append(Gap(field="origin", note=(
+                    f"{res.source}: lookup failed ({res.reason}); origin rests on offline "
+                    "evidence only")))
         return None
 
-    async def _word_in_s2pt(self, normalized: str) -> bool:
-        """Is the word an attested borrowed headword in any configured equivalent source?"""
+    async def _gold_listing(self, normalized: str) -> Optional[dict]:
+        """Where the pinned lexicon lists the word as a borrowing, or None."""
         for src in self.equivalent_sources:
             res = await src.lookup(normalized)
-            if isinstance(res, AdapterResult) and res.fields.get("candidates"):
-                return True
-        return False
+            if isinstance(res, AdapterResult) and res.fields.get("listings"):
+                return {"listings": res.fields["listings"], "sources": res.sources}
+        return None
 
     async def _fill_native_equivalent(
         self, a: WordAnalysis, normalized: str, allow_enrichment: bool,
         origin: Optional[Origin] = None,
     ) -> None:
-        """Surface ATTESTED pure-Tamil equivalents — gated on origin.
+        """Surface ATTESTED Tamil alternatives from the pinned lexicon (offline, so always run).
 
-        A word classified native (இயற்சொல்) needs no equivalent: applicable=False, and NOT a gap
-        (that is a resolved answer, not an unknown). Otherwise (borrowed, or origin undetermined)
-        we look for attested equivalents; a miss is an honest gap. Network equivalent sources
-        (future ta.wiktionary synonym mining) must honor allow_enrichment; the local S2PT CSVs do
-        not touch the network, so they always run.
+        A listed word returns its candidates whatever origin says: if origin is native and the
+        lexicon lists the word as borrowed, the sources disagree and the reader is told so. An
+        unlisted native word needs no equivalent: applicable=False, and NOT a gap (a resolved
+        answer, not an unknown). Any other miss is an honest gap.
         """
-        # A homograph is the exception: its headword class is native by the Thamizh-first ruling
-        # (D-015), but a borrowed SENSE still has attested equivalents — கார் leads as native
-        # (blackness) yet its English 'car' sense has மகிழுந்து. Short-circuiting on is_native
-        # alone would silently drop those, so only a wholly native word skips the lookup.
-        has_borrowed_sense = any(s.is_native is False for s in origin.senses) if origin else False
-        if origin is not None and origin.is_native and not has_borrowed_sense:
-            a.native_equivalent = NativeEquivalent(
-                applicable=False,
-                note=f"word classified native ({origin.class_}) — no borrowed equivalent applies")
-            return
         misses: list[str] = []
         for src in self.equivalent_sources:
             res = await src.lookup(normalized)
             if isinstance(res, AdapterResult):
                 candidates = [EquivalentCandidate(**c) for c in res.fields["candidates"]]
                 if candidates:
-                    cls = origin.class_ if origin is not None else "unknown"
+                    note = ("alternatives attested in the cited தனித்தமிழ் works, which are "
+                            "prescriptive: not a claim about current usage or the only correct word")
+                    if origin is not None and origin.is_native:
+                        note += (f"; the sources disagree here, since origin is classed "
+                                 f"{origin.class_} on other evidence")
                     a.native_equivalent = NativeEquivalent(
-                        applicable=True, candidates=candidates, sources=res.sources,
-                        note=f"attested pure-Tamil equivalents for a borrowed word (origin: {cls})")
+                        applicable=True, candidates=candidates, sources=res.sources, note=note)
                     a.sources.extend(res.sources)
                     return
             else:
                 misses.append(f"{res.source}: {res.reason} — {res.note}")
-        # Fall back to the per-sense equivalents the origin pass already resolved. S2PT is keyed on
-        # borrowed HEADWORDS, so it misses a homograph entirely — it has no கார் row, because கார்
-        # is a native word that merely happens to share its form with English 'car'. The page's own
+        # A homograph is the exception: its headword class is native by the Thamizh-first ruling
+        # (D-015), but a borrowed SENSE may still have alternatives (கார் 'car' → மகிழுந்து).
+        has_borrowed_sense = any(s.is_native is False for s in origin.senses) if origin else False
+        if origin is not None and origin.is_native and not has_borrowed_sense:
+            a.native_equivalent = NativeEquivalent(
+                applicable=False,
+                note=f"word classified native ({origin.class_}) — no borrowed equivalent applies")
+            return
+        # Fall back to the per-sense equivalents the origin pass already resolved. The lexicon is
+        # keyed on borrowed HEADWORDS, so it can miss a homograph such as கார், a native word that
+        # merely shares its form with English 'car'. The page's own
         # synonyms under that borrowed sense do carry மகிழுந்து / சீருந்து / தானுந்து, and Saran's
         # ruling is that the reader should be handed them (2026-08-05).
         if origin is not None:
@@ -424,27 +438,36 @@ class Engine:
 _default: Optional[Engine] = None
 
 
+def build_engine(store: Optional[KnowledgeStore], *, sense_alternatives: bool = True) -> Engine:
+    """Every head's engine is wired here, so a head cannot quietly omit a source.
+
+    store=None means nothing about a word is ever written to disk: no claim cache and no
+    transaction log. That is the alpha API's configuration.
+    """
+    from thamizh_mcp.adapters.equivalents import PavanarNeelambikaiAdapter
+    from thamizh_mcp.adapters.etymology import EnWiktionaryEtymologyAdapter
+    from thamizh_mcp.adapters.loanwords import EnglishLoanwordAdapter
+    from thamizh_mcp.adapters.paradigms import VerbParadigmAdapter
+    from thamizh_mcp.adapters.thamizhimorph import ThamizhiMorphAdapter
+    from thamizh_mcp.adapters.wiktionary import TamilWiktionaryAdapter
+    return Engine(
+        morph=ThamizhiMorphAdapter() if config.flookup_available() else None,
+        morph_fallback=VerbParadigmAdapter(),
+        meaning_sources=[TamilWiktionaryAdapter()],
+        etymology_sources=[EnWiktionaryEtymologyAdapter()],
+        loanword_sources=[EnglishLoanwordAdapter()],
+        equivalent_sources=[PavanarNeelambikaiAdapter()],
+        store=store,
+        sense_alternatives=sense_alternatives,
+    )
+
+
 def default_engine() -> Engine:
-    """Auto-wire from environment: FST anchor if available; Wiktionary + store for meaning."""
+    """The MCP, web and CLI heads' engine: every source, plus the self-enriching store."""
     global _default
     if _default is None:
-        from thamizh_mcp.adapters.equivalents import SanskritToPureTamilAdapter
-        from thamizh_mcp.adapters.etymology import EnWiktionaryEtymologyAdapter
-        from thamizh_mcp.adapters.loanwords import EnglishLoanwordAdapter
-        from thamizh_mcp.adapters.paradigms import VerbParadigmAdapter
-        from thamizh_mcp.adapters.thamizhimorph import ThamizhiMorphAdapter
-        from thamizh_mcp.adapters.wiktionary import TamilWiktionaryAdapter
-        _default = Engine(
-            morph=ThamizhiMorphAdapter() if config.flookup_available() else None,
-            morph_fallback=VerbParadigmAdapter(),
-            meaning_sources=[TamilWiktionaryAdapter()],
-            etymology_sources=[EnWiktionaryEtymologyAdapter()],
-            loanword_sources=[EnglishLoanwordAdapter()],
-            equivalent_sources=[SanskritToPureTamilAdapter()],
-            store=KnowledgeStore(config.DEFAULT_DB),
-        )
+        _default = build_engine(KnowledgeStore(config.DEFAULT_DB))
     return _default
-
 
 
 def _grade_sources(a: WordAnalysis) -> None:
@@ -452,9 +475,8 @@ def _grade_sources(a: WordAnalysis) -> None:
 
     Deliberately a single sweep over the finished object rather than a call inside each adapter:
     SourceRefs are built in adapters, in the decoder and in the classifier, and requiring each
-    author to remember one more line is how the S2PT licence gap survived for weeks in the first
-    place. Walking the result means a source can only ship ungraded by being absent from the
-    registry — which is what tests/test_sources_registry.py fails on.
+    author to remember one more line is how a licence gap once survived for weeks. Walking the
+    result means a source can only ship ungraded by being absent from the registry — which is what tests/test_sources_registry.py fails on.
     """
     seen: set[int] = set()
 

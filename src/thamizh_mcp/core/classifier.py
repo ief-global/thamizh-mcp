@@ -15,9 +15,9 @@ Signals, strongest first:
   3. இறுதி எழுத்து violation — a bare vallinam final, which native words never take.
   4. Attested English romanization (Dakshina) — names English, but ONLY inside a branch
      where 1/2/3 already proved non-nativeness. Never consulted on its own.
-  5. S2PT attestation as a வடசொல் headword — the lists are Sanskrit-scoped, so this names a source
-     language, but the source is PROVISIONAL so the confidence is capped (see the branch).
-  5. Clean native ThamizhiMorph FST parse + no non-native markers → இயற்சொல் (moderate: a fully
+  5. A headword listing in the Pavanar–Neelambikai lexicon (D-032) — evidence that a named
+     தனித்தமிழ் work treated the word as a BORROWING. It never names the source language.
+  6. Clean native ThamizhiMorph FST parse + no non-native markers → இயற்சொல் (moderate: a fully
      naturalized தற்பவம் borrowing can look native).
 """
 from __future__ import annotations
@@ -38,7 +38,6 @@ THOLKAPPIYAM_MOZIMARABU = SourceRef(
 OPEN_TAMIL_LETTERSET = SourceRef(
     name="open-tamil letter set", tier="anchor",
     ref="tamil.utf8.sanskrit_letters (Grantha: ஶ ஜ ஷ ஸ ஹ க்ஷ)", retrieved="open-tamil>=1.1")
-_S2PT_NAME = "Sanskrit-To-Pure-Tamil (community தனித்தமிழ் lists)"
 
 THAMIZHIMORPH_PARSE = SourceRef(
     name="ThamizhiMorph", tier="anchor",
@@ -343,15 +342,30 @@ def _from_english_loan(loan: dict, non_native_reason: str) -> Origin:
         sources=[THOLKAPPIYAM_MOZIMARABU, DAKSHINA_ROMANIZATION])
 
 
+def _listing_phrase(gold: dict) -> str:
+    return " and ".join(f"{x['name']}, {x['where']}, headword “{x['head']}”" for x in gold["listings"])
+
+
+def _note_disagreement(origin: Origin, gold: dict) -> Origin:
+    """An etymology outranks a listing, but where the two conflict the reader must see both."""
+    if origin.is_native:
+        origin.alternatives.append({
+            "class": "unknown",
+            "note": f"listed as a borrowed word by {_listing_phrase(gold)} — the sources disagree"})
+        origin.sources.extend(gold["sources"])
+    return origin
+
+
 def classify_origin(
-    normalized: str, *, fst_native_parse: Optional[bool], in_s2pt: bool,
-    etymology: Optional[dict] = None, english_loan: Optional[dict] = None,
+    normalized: str, *, fst_native_parse: Optional[bool],
+    gold_listing: Optional[dict] = None, etymology: Optional[dict] = None, english_loan: Optional[dict] = None,
 ) -> Origin:
     """Classify one normalized Tamil word's origin.
 
     fst_native_parse: True = parses through the native FST, False = ran with no analysis,
     None = FST unavailable (foma not installed) — the native signal is then simply absent.
-    in_s2pt: the word is an attested வடசொல் headword in the Sanskrit-To-Pure-Tamil lists.
+    gold_listing: {"listings": [...], "sources": [SourceRef, ...]} when the word is a headword in the
+    Pavanar–Neelambikai lexicon, else None. Evidence of borrowing, never of a source language.
     english_loan: attested-English-romanization evidence from `adapters/loanwords.py`, or None.
     Consulted ONLY inside a branch that has already proved non-nativeness — it names a language,
     it never decides whether the word is borrowed.
@@ -360,7 +374,8 @@ def classify_origin(
     language; every rule below it can prove non-nativeness but not provenance.
     """
     if etymology:
-        return _from_etymology(normalized, etymology, fst_native_parse)
+        origin = _from_etymology(normalized, etymology, fst_native_parse)
+        return _note_disagreement(origin, gold_listing) if gold_listing else origin
 
     grantha = grantha_letters_in(normalized)
     if grantha:
@@ -377,7 +392,7 @@ def classify_origin(
         # eleven confident-wrong answers in a 108-word everyday sweep, every one at 0.9.
         #
         # So: assert what the orthography actually licenses (is_native=False) and leave the SOURCE
-        # language undetermined, unlike the S2PT branch below. Promoting to வடசொல் needs a
+        # language undetermined. Promoting to வடசொல் needs a
         # positive Sanskrit signal — a lexicon — which we do not have offline. Honest gap over a
         # confident guess (blueprint §2).
         return Origin(
@@ -436,39 +451,24 @@ def classify_origin(
             alternatives=[{"class": "வடசொல்", "note": "source language undetermined"}],
             sources=[THOLKAPPIYAM_MOZIMARABU])
 
-    if in_s2pt:
-        # The lists are **வடசொல்-scoped**, not "borrowed in general" — upstream is
-        # narVidhai/Sanskrit-To-Pure-Tamil-Dictionary, README titled "வடசொல் to தமிழ்", and its four
-        # sub-lists are all வடமொழி→தமிழ் purist glossaries. So membership IS positive evidence of a
-        # Sanskrit source. We previously returned `unknown` here, saying "no orthographic marker
-        # distinguishes வடசொல் from loanword" — true, but it ignored what the source is ABOUT, and
-        # threw away the one thing the list actually attests.
-        #
-        # Confidence 0.55 — deliberately the lowest committing score in this module, BELOW the
-        # 0.8 an en.wiktionary etymology earns, because the source is PROVISIONAL: no upstream
-        # LICENCE file, last commit 2020, and its own upstreams are four scraped community sites
-        # with unstated terms. This branch only runs when en.wiktionary had nothing (etymology is
-        # checked first), so it is a floor, never an override.
-        #
-        # The evidence string names the weakness on purpose. A reader who inspects our sources
-        # should find that we already told them — that is what makes the provenance worth trusting.
+    if gold_listing:
+        # D-032: the lexicon is a positive, NON-ETYMOLOGICAL signal. Its authors offered a Tamil
+        # word in place of this one, so they treated it as borrowed; from what language is not
+        # something membership says. A mixes Sanskrit, English and other loans, and B, a வடசொல்
+        # list, itself marks some headwords உருது, அராபி or தெலுங்கு. So: no class, no borrowed_from.
+        # An entry printed for one sense only, ஆடி (மாதம்), leaves the other senses undetermined.
+        one_sense = all(x.get("one_sense") for x in gold_listing["listings"])
         return Origin(
-            class_="வடசொல்", is_native=False, borrowed_from="Sanskrit", confidence=0.55,
-            evidence="attested as a வடசொல் headword in the Sanskrit-To-Pure-Tamil தனித்தமிழ் lists "
-                     "(விருபா · தமிழ்ச்சொல் · ThamizhDNA · தமிழ்மந்திரம், aggregated upstream). Those lists "
-                     "exist to give Tamil replacements for SANSKRIT words, so membership is evidence "
-                     "of a Sanskrit source. Weak evidence, deliberately scored low: the aggregate is "
-                     "a community compilation, unmaintained since 2020, with no stated licence and "
-                     "scraped upstreams — evidence, NOT authority. No en.wiktionary etymology was "
-                     "available for this word, or it would have been preferred.",
-            alternatives=[{"class": "loanword",
-                           "note": "if the word is borrowed from a non-Sanskrit source and the "
-                                   "purist list mis-scoped it"},
-                          {"class": "unknown",
-                           "note": "if the community compilation is not accepted as evidence"}],
-            sources=[SourceRef(name=_S2PT_NAME, tier="evolving",
-                               ref="https://github.com/narVidhai/Sanskrit-To-Pure-Tamil-Dictionary"
-                                   " — attested as a வடசொல் headword (provisional source)")])
+            class_="unknown", is_native=None if one_sense else False, confidence=0.5,
+            evidence=("in the bracketed sense only, " if one_sense else "")
+                     + f"treated as a borrowed word by {_listing_phrase(gold_listing)}, which gives "
+                     "Tamil alternatives for it. That is evidence of borrowing in the view of a "
+                     "prescriptive தனித்தமிழ் work, not an etymology: it does not say which language "
+                     "the word came from, so the source is undetermined.",
+            alternatives=[{"class": "வடசொல்", "note": "if the source is Sanskrit"},
+                          {"class": "loanword", "note": "if the source is any other language"},
+                          {"class": "இயற்சொல்", "note": "if the lexicon's judgement is not accepted"}],
+            sources=list(gold_listing["sources"]))
 
     if fst_native_parse:
         return Origin(

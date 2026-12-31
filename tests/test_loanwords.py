@@ -46,10 +46,11 @@ def test_native_words_are_absent_from_the_artifact_by_construction():
 
 
 def test_sanskrit_words_english_also_borrowed_are_excluded():
-    """ராஜா romanizes to "raja", which IS in an English wordlist. Excluding S2PT வடசொல் headwords
-    at build time keeps it from being relabelled English."""
+    """ராஜா romanizes to "raja", which IS in an English wordlist. Excluding artifact B's headwords
+    and a short hand list at build time keeps it from being relabelled English."""
     loans = load_loans()
-    assert "ராஜா" not in loans
+    for word in ("ராஜா", "ராணி", "ஸ்வாமி", "லக்ஷ்மி", "ரிஷி", "பஜார்", "ஜெய்", "விஜய்"):
+        assert word not in loans
 
 
 def test_a_single_attestation_phonetic_coincidence_is_excluded():
@@ -85,7 +86,7 @@ _CAR = {"english": "car", "attestations": 4}
 
 
 def test_evidence_names_english_where_orthography_proved_non_native():
-    o = classify_origin("ஸ்கூல்", fst_native_parse=None, in_s2pt=False, english_loan=_SCHOOL)
+    o = classify_origin("ஸ்கூல்", fst_native_parse=None, english_loan=_SCHOOL)
     assert o.class_ == "loanword" and o.borrowed_from == "English"
     assert "Grantha" in o.evidence, "must still say WHY it is non-native"
     assert "school" in o.evidence and "4 independent annotators" in o.evidence
@@ -96,13 +97,13 @@ def test_the_gate_refuses_to_name_english_for_an_orthographically_native_word():
     """THE critical test. கார் is native Tamil (blackness/monsoon) and romanizes to "car"(4).
     Even handed that evidence explicitly, the classifier must not touch it — Saran's ruling
     2026-08-05 is that கார் leads native."""
-    o = classify_origin("கார்", fst_native_parse=True, in_s2pt=False, english_loan=_CAR)
+    o = classify_origin("கார்", fst_native_parse=True, english_loan=_CAR)
     assert o.class_ == "இயற்சொல்" and o.is_native is True
     assert "English" not in o.evidence
 
     # and the same for a handful of other natives, with the evidence forced in
     for native in ("கால்", "கை", "தீ", "மரம்", "பூ"):
-        o = classify_origin(native, fst_native_parse=True, in_s2pt=False,
+        o = classify_origin(native, fst_native_parse=True,
                             english_loan={"english": "call", "attestations": 9})
         assert o.class_ != "loanword", f"{native} was mislabelled a loanword"
 
@@ -111,7 +112,7 @@ def test_a_wiktionary_etymology_still_outranks_the_romanization_evidence():
     ety = {"relation": "inherited", "is_native": True, "source_lang": "dra-pro",
            "source_lang_name": "Proto-Dravidian", "source_word": "*kār", "template": "inh",
            "certainty": "stated", "citation": "u"}
-    o = classify_origin("கார்", fst_native_parse=True, in_s2pt=False,
+    o = classify_origin("கார்", fst_native_parse=True,
                         etymology=ety, english_loan=_CAR)
     assert o.class_ == "இயற்சொல்" and o.is_native is True
 

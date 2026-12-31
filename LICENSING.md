@@ -22,7 +22,7 @@ against the registry so the two cannot drift. That drift is not hypothetical: th
 survived for weeks precisely because nothing compared prose to reality.
 
 ⚠️ **Grade and redistribution are INDEPENDENT axes.** The Madras Tamil Lexicon is grade **A** and
-consult-and-cite; S2PT is grade **D** and serve-with-attribution. Trust and distribution rights are
+consult-and-cite; Tamil Wiktionary has a lower grade and may be served with attribution. Trust and distribution rights are
 different properties — collapsing them is the error D-016 exists to correct.
 
 ## The position
@@ -35,7 +35,7 @@ provenance machinery that makes answers auditable also makes licences classifiab
 |---|---|---|---|
 | Our code, rule tables, curated paradigms | Apache-2.0 | everything | — |
 | ThamizhiMorph FSTs | Apache-2.0 | everything | attribution + academic citation |
-| Sanskrit-To-Pure-Tamil (S2PT) word lists | ⚠️ **unstated upstream** (D-017) | provisional; under review | attribution + name the source's limits |
+| Pavanar–Neelambikai தனித்தமிழ் lexicon (D-032), two artifacts | CC0 1.0, **as declared in the archive.org item metadata** | use + public serving + redistribution | none legally; we name both works, their compilers and the leaf in every answer |
 | Tamil Wiktionary (meanings) | CC BY-SA 4.0 / GFDL | use + public serving | attribution; stays CC BY-SA |
 | English-loanword artifact (derived from Google Dakshina) | CC BY-SA 4.0 | use + public serving | attribution (Roark et al. 2020, LREC); stays CC BY-SA, never Apache-2.0 |
 | Tamil Virtual Academy — course books, கலைச்சொல் glossaries, annotated corpus (D-021) | CC BY-SA 4.0 | use + public serving + redistribution with attribution | attribution to TVA; stays CC BY-SA, never Apache-2.0 |
@@ -63,32 +63,25 @@ provenance machinery that makes answers auditable also makes licences classifiab
    *purpose* of the public demo: scholars and users pinpoint errors so we can correct them. Disabling
    it would remove the feedback loop that improves the data.
 
-## S2PT is provisional — and its licence is UNSTATED (corrected 2026-08-08)
+## The Pavanar–Neelambikai lexicon: what the CC0 statement is worth
 
-**This section previously claimed S2PT (then called "Indic-To-Pure-Tamil") was MIT-licensed and openly
-redistributable. That claim was wrong and is withdrawn.** Upstream —
-`github.com/narVidhai/Sanskrit-To-Pure-Tamil-Dictionary`, renamed from `Indic-To-Pure-Tamil` — has **no
-LICENSE file** and states no terms in its README. Its four sub-lists are scraped from community sites
-(viruba.com, tamilchol.com, thamizhdna.org, tamilmantram.com) whose own terms are also unstated. Last
-upstream commit: 2020. Sibling repos in the same org do carry explicit MIT, which suggests an omission
-rather than an intent to restrict — but an omission is not a grant.
+Both archive.org items carry `licenseurl: CC0 1.0` in their metadata. That is the licence basis we
+record, and nothing stronger: both are third-party uploads, not releases by the publisher or the
+authors' estates. We found no other rights statement in the files. If a rights holder objects, remove
+`data/equivalents/pavanar-neelambikai/`: the server then reports native equivalents as unavailable and
+everything else keeps working.
 
-**What we do about it, pending resolution:**
-- the lists stay vendored and used — they are attested and unique at their job — but
-- every claim they support is **confidence-capped at 0.55**, the lowest committing score in the
-  classifier, and its evidence string names the weakness in the answer itself;
-- an en.wiktionary etymology always outranks them (etymology is evaluated first);
-- they are marked for **supersession** by authenticated sources (TVA / govt கலைச்சொல் glossaries and
-  comparable gold sources). The `SourceAdapter` seam makes that a drop-in swap.
+Name the two works separately. A is a **compilation** of Pavanar's words by வள்ளுவர் வள்ளலார் வட்டம், not
+a book by Pavanar. B is by T. Neelambikai Ammaiyar, not by Pavanar.
 
-Treat S2PT as a working placeholder, never an anchor, and never cite it as a settled licence.
+This lexicon replaced an earlier set of community word lists that had no stated licence (D-032). Those
+lists are no longer shipped or used by any code path.
 
 ## Still genuinely open (unrelated to the above)
 
 - **Madras University Tamil Lexicon (DSAL)** — RESOLVED 2026-08-07 (D-016): CC BY-NC-ND 2.0,
   consult-and-cite only, never vendored. Also `robots.txt`-blocked for automated query, so
   integration awaits written permission from U. Madras / DSAL.
-- **S2PT upstream licence** — unstated; see the section above. The one genuine licence gap we ship.
 - **Aalamaram treebank** — distribution/licence unknown until located (D-008).
 - ~~**Tholkappiyam / Nannūl digitised editions**~~ — RESOLVED 2026-08-02: pinned from Project
   Madurai (`data/PINS.md`), served verse-level at runtime since D-018.

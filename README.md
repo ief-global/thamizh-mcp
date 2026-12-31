@@ -24,19 +24,19 @@ Design, decisions and roadmap live in the companion repo
 ## Status
 
 **Working server, in active development.** Nine MCP tools over one engine, plus REST and CLI heads.
-171 tests pass.
 
 | | |
 |---|---|
 | MCP tools | `analyze_word` · `classify_origin` · `get_root` · `get_meaning` · `suggest_native_equivalent` · `enrich_word` · `explain_formation` · `explain_grammar` · `refresh_sources` |
-| Heads | MCP (stdio) · REST/web (FastAPI) · CLI |
-| Anchors | ThamizhiMorph FST (foma) · curated verb paradigms · pinned Tholkappiyam + Nannūl |
+| Heads | MCP (stdio) · REST/web (FastAPI) · CLI · [alpha REST API](docs/api.md) (invite-only) |
+| Anchors | ThamizhiMorph FST (foma) · curated verb paradigms · pinned Tholkappiyam + Nannūl · Pavanar–Neelambikai lexicon (native equivalents) |
 | Evolving | Tamil Wiktionary (meanings) · English Wiktionary (etymology → source language) |
 | Store | zero-config SQLite, per-claim provenance |
 
 Not done yet: non-finite verb forms and a full புணர்ச்சி sandhi engine. See the design repo's roadmap.
 
-**Origin accuracy** on a 108-word everyday sweep: 82 correct, 23 honest `unknown`, 1 wrong. Origin
+**Origin accuracy** on a 108-word everyday sweep (2026-12-30; our own labels, not an authority): 75
+correct, 29 honest `unknown`, 2 wrong, 2 with a disputed label. Without network lookups: 58, 44, 4 and 2. Origin
 resolves the source language from etymology evidence rather than guessing it from spelling — Grantha
 letters mark a non-native *sound*, not a source language, so ஜன்னல் is Portuguese and பஸ் is English,
 not வடசொல். A headword whose senses differ in origin (கால் = leg, inherited / time, Sanskrit) is
@@ -69,8 +69,9 @@ in `data/PINS.md`.
 ```bash
 uv run thamizh-mcp                      # MCP server, stdio transport
 uv run thamizh-web                      # web + REST head on :8080
+uv run thamizh-api                      # alpha REST API on :8090 (needs tokens, see docs/runbook-alpha.md)
 uv run python scripts/demo.py மரத்தில்   # readable CLI view
-uv run pytest                           # 171 tests
+uv run pytest                           # test suite
 ```
 
 Register with Claude Code:
@@ -91,6 +92,7 @@ audit the linguistics as data without reading a line of Python.
 
 ```
 data/classical/    Tholkappiyam + Nannūl, version-locked, verse-addressable
+data/equivalents/  Pavanar–Neelambikai lexicon, cited by artifact and leaf
 data/grammar/      rule tables — இடைநிலை, விகுதி, சாரியை, வேற்றுமை உருபு, விகாரம்
 ```
 
@@ -116,7 +118,7 @@ data keeps its own licence and is classified per source in [`LICENSING.md`](LICE
 | Source | Licence | Obligation |
 |---|---|---|
 | ThamizhiMorph FSTs | Apache-2.0 | attribution + academic citation |
-| Sanskrit-To-Pure-Tamil lists | ⚠️ unstated upstream — provisional, see LICENSING.md | attribution |
+| Pavanar–Neelambikai lexicon | CC0 1.0 per archive.org item metadata — see LICENSING.md | none; we credit both works in every answer |
 | Tamil Wiktionary meanings | CC BY-SA | attribution; **stays** CC BY-SA, never relicensed |
 | Tholkappiyam / Nannūl etexts | Project Madurai | keep their header intact wherever the text travels |
 
