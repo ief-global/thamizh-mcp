@@ -19,7 +19,7 @@ its ligatures), and archive.org's `_djvu.xml` is an OCR of the rendered pages. T
 neither. It reads the glyph ids the page actually draws and turns each into Tamil through GLYPHS_A /
 GLYPHS_B below, tables written by looking at every embedded glyph outline. A glyph that is not in
 the table stops the build; nothing is guessed. The OCR never feeds the data. `--compare-ocr`
-uses it once, as a second opinion: it lists every decoded line the OCR does not contain, for a person
+uses it once, as a second opinion: it lists every decoded line the OCR does not contain, for a reviewer
 to read against the page (data/PINS.md).
 
 LEAVES. Neither artifact prints page numbers (archive.org: page_number_confidence 0), so the citable
@@ -80,7 +80,7 @@ SOURCES = {
     },
 }
 
-# Glyph id → text, read by eye from the embedded outlines. Signs drawn before their consonant
+# Glyph id → text, read from the embedded outlines by an AI agent (D-036). Signs drawn before their consonant
 # (ெ ே ை) are moved after it in `to_unicode`.
 GLYPHS_A = """
 2923அ 2924ஆ 2925இ 2926ஈ 2927உ 2928ஊ 2929எ 2930ஏ 2931ஐ 2932ஒ 2933ஓ 2935க 2936ங 2937ச 2938ஜ 2939ஞ
@@ -426,7 +426,7 @@ def build(key: str, mirror: Path | None) -> dict:
         "archive_org": f"https://archive.org/details/{src['archive_id']}",
         "ark": src["ark"],
         "pinned_file": {"name": src["pdf"], "sha256": src["sha256"], "leaves": n},
-        "extraction": "Decoded from the glyphs each PDF page draws, with a table read by eye from the "
+        "extraction": "Decoded from the glyphs each PDF page draws, with a table an AI agent read from the "
                       "embedded outlines. Not OCR. See scripts/build_pavanar_neelambikai.py.",
         "leaf_note": "leaf = archive.org leafNum, from 0; PDF page = leaf + 1. No printed page numbers.",
         "leaf_map": {str(k): list(v) for k, v in body.items()},

@@ -45,13 +45,14 @@ first and last headword of every leaf, read from the page images and checked at 
 whose character codes are wrong. The builder reads which glyph the page draws and translates it with a
 table made by looking at each glyph's outline.
 
-**Checks.** Every glyph in both tables was read by eye. The decoded text was compared line by line with
+**Checks.** The page readers were AI agents, not people: Claude Code (developer) and the DSH critic. No
+human has read these pages (D-036). Claude Code read every glyph in both tables from its outline. The decoded text was compared line by line with
 the archive's OCR: 474 of 514 lines agree in A and 2881 of 2999 in B. The 158 lines that disagree are listed
 in `data/equivalents/pavanar-neelambikai/ocr-differences.tsv`, which `--compare-ocr` rebuilds from the
-pinned files. Each was read on the page image on 2026-12-30, and the decoded text matched the page every
-time. The script reproduces the list; the reading was done once, by the developer, and is not recorded
-line by line. Lines where decoder and
-OCR agree were not each read again on the image.
+pinned files. Claude Code read each one on the page image on 2026-12-30, and all 24 repaired or withheld
+entries on 2026-12-31; the decoded text matched the page every time. The critic read 8 of the 74 leaves
+with entries and found no mismatch. The script reproduces the list; the reading was done once and is not
+recorded line by line. Other lines where decoder and OCR agree were not each read again on the image.
 
 **Known misprints in the works.** Served as printed: `இவநன்மை` and `உணமை` (B, leaf 40), `சித்தரிரை` (A,
 leaf 11). Withheld: `ஓாவு`, given for ஆலோசனை (B, leaf 10), which is not a possible Tamil spelling.

@@ -14,7 +14,7 @@
   "sha256": "4f843cd12434ad0e6d3bdf12203c69fd94be20f1ffd96c0efa754266abcee1e6",
   "leaves": 30
  },
- "extraction": "Decoded from the glyphs each PDF page draws, with a table read by eye from the embedded outlines. Not OCR. See scripts/build_pavanar_neelambikai.py.",
+ "extraction": "Decoded from the glyphs each PDF page draws, with a table an AI agent read from the embedded outlines. Not OCR. See scripts/build_pavanar_neelambikai.py.",
  "leaf_note": "leaf = archive.org leafNum, from 0; PDF page = leaf + 1. No printed page numbers.",
  "leaf_map": {
   "1": [
