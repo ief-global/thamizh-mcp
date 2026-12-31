@@ -14,6 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
 import pytest
 
 pytest.importorskip("starlette", reason="web extra not installed (uv sync --extra web)")
+import httpx  # noqa: E402
 from starlette.testclient import TestClient  # noqa: E402
 
 from thamizh_mcp import api, config  # noqa: E402
@@ -81,6 +82,23 @@ def test_unrequested_sections_are_explicit_gaps(c):
     for f in ("meaning", "formation", "grammar", "native_equivalent"):
         assert notes[f] == "not requested"
     assert "scaffold" not in json.dumps(a), "a placeholder note must not reach a caller"
+
+
+SECTION_FIELDS = {"origin": {"origin"}, "root": {"lemma", "pos"}, "meaning": {"meaning"},
+                  "formation": {"formation"}, "grammar": {"grammar"},
+                  "native_equivalent": {"native_equivalent"}}
+
+
+@pytest.mark.parametrize("asked", SECTION_FIELDS)
+def test_each_section_alone_marks_exactly_the_others_as_not_requested(c, asked):
+    a = post(c, {"word": "வந்தான்", "sections": [asked]}).json()["analysis"]
+    answered = SECTION_FIELDS[asked] | (SECTION_FIELDS["root"] if asked in ("formation", "grammar") else set())
+    marked = [g["field"] for g in a["gaps"] if g["note"] == "not requested"]
+    assert sorted(marked) == sorted(set().union(*SECTION_FIELDS.values()) - answered)
+    if not answered & {"lemma"}:
+        assert (a["lemma"], a["pos"]) == ("", "unknown")
+    elif config.flookup_available():
+        assert (a["lemma"], a["pos"]) == ("வா", "வினைச்சொல்")
 
 
 def test_meaning_without_enrichment_is_a_gap_not_an_error(c):
@@ -281,8 +299,62 @@ def test_logs_hold_only_route_status_timing_and_request_id(caplog):
         assert not any(secret in r.getMessage() for r in caplog.records)
 
 
-def test_nothing_is_written_to_disk(monkeypatch):
+def wikimedia(monkeypatch, handler):
+    """Real Wiktionary adapters and real httpx, so its URL logging is exercised, on a fake network."""
+    real = httpx.AsyncClient
+    monkeypatch.setattr(httpx, "AsyncClient",
+                        lambda **kw: real(transport=httpx.MockTransport(handler), **kw))
+
+
+def test_enrichment_keeps_the_word_out_of_the_logs(monkeypatch, caplog, capfd):
+    from urllib.parse import quote
+    urls = []
+
+    def handler(request):
+        urls.append(str(request.url))
+        return httpx.Response(429 if "en.wiktionary" in request.url.host else 200, json={})
+    wikimedia(monkeypatch, handler)
+    caplog.set_level(logging.DEBUG)
+    r = post(client(), {"word": WORD, "allow_enrichment": True})
+    assert r.status_code == 200
+    assert len(urls) == 2 and all(quote(WORD) in u for u in urls), "both sources must be called"
+    out = capfd.readouterr()
+    for secret in (WORD, quote(WORD), TOKEN):
+        assert not any(secret in text for text in (caplog.text, out.out, out.err))
+
+
+@pytest.mark.parametrize("sections", [None, ["origin"], ["native_equivalent"]])
+def test_a_failed_etymology_lookup_reaches_the_caller_as_a_gap(monkeypatch, sections):
+    wikimedia(monkeypatch, lambda request: httpx.Response(429))
+    body = {"word": WORD, "allow_enrichment": True} | ({"sections": sections} if sections else {})
+    a = post(client(), body).json()["analysis"]
+    assert any(g["field"] == "origin" and "lookup failed" in g["note"] for g in a["gaps"])
+
+
+def test_a_client_that_hangs_up_gets_an_empty_499(caplog):
+    """The one failure without a JSON body: nobody is left to read it (docs/api.md, Errors)."""
+    caplog.set_level(logging.INFO, logger="thamizh_mcp.api")
+    sent = []
+
+    async def receive():
+        return {"type": "http.disconnect"}
+
+    async def send(message):
+        sent.append(message)
+    scope = {"type": "http", "method": "POST", "path": "/v1/analyze", "raw_path": b"/v1/analyze",
+             "query_string": b"", "root_path": "", "scheme": "http", "http_version": "1.1",
+             "server": ("t", 80), "client": ("t", 1),
+             "headers": [(b"authorization", f"Bearer {TOKEN}".encode()),
+                         (b"content-type", b"application/json")]}
+    asyncio.run(client().app(scope, receive, send))
+    assert sent[0]["status"] == 499 and not any(m.get("body") for m in sent)
+    assert json.loads(caplog.records[-1].getMessage())["status"] == 499
+
+
+@pytest.mark.parametrize("enrich", [False, True])
+def test_nothing_is_written_to_disk(monkeypatch, enrich):
     """Python's audit hook sees every open() for writing and every sqlite connection."""
+    wikimedia(monkeypatch, lambda request: httpx.Response(200, json={}))
     writes, active = [], [True]
 
     def hook(event, args):
@@ -296,7 +368,7 @@ def test_nothing_is_written_to_disk(monkeypatch):
     c = client()
     sys.addaudithook(hook)
     try:
-        assert post(c, {"word": WORD}).status_code == 200
+        assert post(c, {"word": WORD, "allow_enrichment": enrich}).status_code == 200
     finally:
         active[0] = False
     assert writes == []
@@ -330,7 +402,11 @@ def test_the_real_sources_open_no_socket_by_default(monkeypatch):
 
     def refuse(*a, **kw):
         raise AssertionError("network used without allow_enrichment")
+    loop = asyncio.new_event_loop()      # first: on Windows, making a loop connects a socket pair
     monkeypatch.setattr(socket.socket, "connect", refuse)
     monkeypatch.setattr(socket, "getaddrinfo", refuse)
-    a = asyncio.run(engine.analyze(WORD, WORD, allow_enrichment=False))
+    try:
+        a = loop.run_until_complete(engine.analyze(WORD, WORD, allow_enrichment=False))
+    finally:
+        loop.close()
     assert a.native_equivalent.candidates

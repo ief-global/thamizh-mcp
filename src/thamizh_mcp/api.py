@@ -187,21 +187,26 @@ _NOT_REQUESTED = "not requested"
 
 
 def mark_unrequested(a: WordAnalysis, sections: Optional[list[str]]) -> None:
-    """Say so, for each section the caller left out: an empty default must not read as a finding."""
+    """Say so, for each section the caller left out: an empty default must not read as a finding.
+
+    `formation` and `grammar` include `root`: both are read off the same parse, so lemma and pos are
+    filled, and their gaps (an ambiguous lemma, say) are real ones.
+    """
     if sections is None:
         return
+    asked = set(sections) | ({"root"} if {"formation", "grammar"} & set(sections) else set())
     for section in SECTIONS:
-        if section in sections:
+        if section in asked:
             continue
         if section == "origin":
             a.origin.is_native, a.origin.evidence = None, _NOT_REQUESTED
         elif section == "native_equivalent":
             a.native_equivalent.note = _NOT_REQUESTED
         fields = _SECTION_FIELDS[section]
-        a.gaps = [g for g in a.gaps if g.field not in fields]
-        a.gaps.extend(Gap(field=f, note=_NOT_REQUESTED) for f in fields
-                      # the root is a by-product of formation and grammar; if it is there, it is real
-                      if not (section == "root" and getattr(a, f) not in ("", "unknown")))
+        # An origin gap here is a failed etymology lookup that native_equivalent relied on: keep it.
+        if section != "origin":
+            a.gaps = [g for g in a.gaps if g.field not in fields]
+        a.gaps.extend(Gap(field=f, note=_NOT_REQUESTED) for f in fields)
 
 
 class AnalyzeService:

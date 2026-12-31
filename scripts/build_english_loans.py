@@ -87,6 +87,8 @@ def _dakshina_tamil_lexicon() -> tuple[dict[str, list[tuple[str, int]]], str]:
 
 # Words English took from Sanskrit, Hindi or Persian, so their romanization is an English word, that
 # artifact B does not list in this spelling. Without this list they would be labelled English loans.
+# A stopgap: do NOT add to it. Other such words are still mislabelled (கிருஷ்ணா, இஸ்லாம் …; see
+# docs/api.md, "Known wrong answers"), and the fix is a source that names their language.
 INDIC_ALSO_ENGLISH = frozenset(
     "ஜெய் ஸ்வாமி லக்ஷ்மி விஜய் பஜார் ரிஷி ராணி ராஜா".split())
 

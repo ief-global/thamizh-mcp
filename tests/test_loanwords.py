@@ -49,7 +49,7 @@ def test_sanskrit_words_english_also_borrowed_are_excluded():
     """ராஜா romanizes to "raja", which IS in an English wordlist. Excluding artifact B's headwords
     and a short hand list at build time keeps it from being relabelled English."""
     loans = load_loans()
-    for word in ("ராஜா", "ராணி", "ஸ்வாமி", "லக்ஷ்மி", "ரிஷி", "பஜார்"):
+    for word in ("ராஜா", "ராணி", "ஸ்வாமி", "லக்ஷ்மி", "ரிஷி", "பஜார்", "ஜெய்", "விஜய்"):
         assert word not in loans
 
 

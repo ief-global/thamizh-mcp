@@ -197,7 +197,7 @@ def test_registry_agrees_with_licensing_md_on_the_share_alike_sources():
 
 
 # Split so that this guard does not match itself.
-_RETIRED = re.compile("s2" "pt|(sanskrit|indic)-to-" "pure|sanskrit" "topure", re.IGNORECASE)
+_RETIRED = re.compile("[si]2" "pt|(sanskrit|indic)-to-" "pure|sanskrit" "topure", re.IGNORECASE)
 
 
 def test_the_retired_equivalents_source_is_gone_from_every_path():

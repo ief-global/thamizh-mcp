@@ -45,7 +45,10 @@ gap, and the source language of a borrowed word is usually unknown.
 ### Reading the answer
 
 - **`gaps` is part of the answer.** It lists each field we could not fill, and why. A section you did
-  not ask for appears there as `not requested`.
+  not ask for appears there as `not requested`. `formation` and `grammar` include `root`, because all
+  three are read from the same parse.
+- **`sources`** lists every source consulted. `native_equivalent` first checks whether the word is
+  borrowed, so it can list an origin source even if you did not ask for `origin`.
 - **`origin.class: "unknown"` with `is_native: false`** means the word is treated as borrowed but we
   cannot say from which language. `is_native: null` means undecided.
 - **`native_equivalent.candidates`** come only from two pinned works, and each cites its work (artifact
@@ -81,6 +84,18 @@ Errors are always JSON. Use `code`; the message text may change.
 | 504 | `timeout` | Retry, or ask for fewer sections |
 
 A word we cannot analyse is not an error. It is a 200 with gaps.
+
+If you close the connection before sending the whole request, there is no one to answer: the server sends
+no body and logs status 499.
+
+## Known wrong answers
+
+- **Offline, some borrowed words are called native.** காலம், காபி, பட்டன் and சாவி are examples. When no
+  source on the server says a word is borrowed, it is assumed to be native.
+- **Some names and Sanskrit or Arabic words are called English.** கிருஷ்ணா, ஷங்கர், இஸ்லாம், முஸ்லிம் and ராஜீவ்
+  are examples. The evidence is that people write them in English letters as an English word, which shows
+  the spelling and not where the word came from. Treat `borrowed_from: "English"` as weak evidence when
+  the cited source is Google Dakshina.
 
 ## Limits
 

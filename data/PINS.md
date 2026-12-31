@@ -46,8 +46,11 @@ whose character codes are wrong. The builder reads which glyph the page draws an
 table made by looking at each glyph's outline.
 
 **Checks.** Every glyph in both tables was read by eye. The decoded text was compared line by line with
-the archive's OCR: 474 of 514 lines agree in A and 2881 of 2999 in B. All 158 lines that disagree were
-read on the page image, and the decoded text matched the page in every one. Lines where decoder and
+the archive's OCR: 474 of 514 lines agree in A and 2881 of 2999 in B. The 158 lines that disagree are listed
+in `data/equivalents/pavanar-neelambikai/ocr-differences.tsv`, which `--compare-ocr` rebuilds from the
+pinned files. Each was read on the page image on 2026-12-30, and the decoded text matched the page every
+time. The script reproduces the list; the reading was done once, by the developer, and is not recorded
+line by line. Lines where decoder and
 OCR agree were not each read again on the image.
 
 **Known misprints in the works.** Served as printed: `இவநன்மை` and `உணமை` (B, leaf 40), `சித்தரிரை` (A,

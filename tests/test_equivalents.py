@@ -257,3 +257,20 @@ def test_a_failed_etymology_lookup_is_a_visible_gap():
 
 def _run_enriched(engine, word):
     return asyncio.run(engine.analyze(word, word, include=["origin"], allow_enrichment=True))
+
+
+def test_every_line_that_differs_from_the_ocr_is_listed_and_matches_the_data():
+    """data/PINS.md rests on this list of 158 lines, so it must stay in step with the shipped entries."""
+    folder = config.EQUIVALENTS_DIR
+    rows = [r.split("\t") for r in
+            (folder / "ocr-differences.tsv").read_text("utf-8").splitlines()[1:]]
+    assert [sum(r[0] == k for r in rows) for k in "AB"] == [40, 118]
+    arts = {}
+    for path in folder.glob("*.json"):
+        art = json.loads(path.read_text("utf-8"))
+        arts[art["artifact"]] = art["entries"]
+    for key, leaf, line, _ in rows:
+        sep = {"A": "-", "B": "="}[key]
+        if sep in line:                     # the others are wrapped lines, with no headword
+            head = line.partition(sep)[0].strip()
+            assert any(e["head"] == head and e["leaf"] == int(leaf) for e in arts[key]), line

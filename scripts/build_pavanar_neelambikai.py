@@ -10,15 +10,17 @@
 
     uv run --script scripts/build_pavanar_neelambikai.py               # fetch, check, build
     uv run --script scripts/build_pavanar_neelambikai.py --verify      # rebuild and compare
-    ... --mirror DIR      # read DIR/A.pdf and DIR/B.pdf instead of archive.org
+    uv run --script scripts/build_pavanar_neelambikai.py --compare-ocr # rewrite ocr-differences.tsv
+    ... --mirror DIR      # read DIR/A.pdf, DIR/B.pdf (and DIR/A_djvu.xml …) instead of archive.org
 
 THE PAGE IS READ, NOT THE OCR. Both originals are born-digital PDFs (Word; Google Docs), not scans.
 Their embedded text layers are unusable (A maps ே/ை/ெ/ற to the wrong letters, B has no mapping for
 its ligatures), and archive.org's `_djvu.xml` is an OCR of the rendered pages. This builder uses
 neither. It reads the glyph ids the page actually draws and turns each into Tamil through GLYPHS_A /
 GLYPHS_B below, tables written by looking at every embedded glyph outline. A glyph that is not in
-the table stops the build; nothing is guessed. The OCR is used by nobody except the cross-check
-described in data/PINS.md.
+the table stops the build; nothing is guessed. The OCR never feeds the data. `--compare-ocr`
+uses it once, as a second opinion: it lists every decoded line the OCR does not contain, for a person
+to read against the page (data/PINS.md).
 
 LEAVES. Neither artifact prints page numbers (archive.org: page_number_confidence 0), so the citable
 unit is archive.org's `leafNum`, counted from 0; PDF page = leaf + 1. LEAF_MAP was made by reading
@@ -27,6 +29,7 @@ the pages, and the build fails if the first or last headword on a leaf is not th
 from __future__ import annotations
 
 import argparse
+import difflib
 import hashlib
 import io
 import json
@@ -35,6 +38,7 @@ import sys
 import unicodedata
 import urllib.parse
 import urllib.request
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 OUT_DIR = Path(__file__).resolve().parents[1] / "data" / "equivalents" / "pavanar-neelambikai"
@@ -53,6 +57,7 @@ SOURCES = {
         "ark": "ark:/13960/t5z69f74s",
         "pdf": "தேவநேய பாவாணரின் தூய தமிழ் சொற்கள்.pdf",
         "sha256": "4f843cd12434ad0e6d3bdf12203c69fd94be20f1ffd96c0efa754266abcee1e6",
+        "ocr_sha256": "a845a3006a1cf9702969e6a0442969e21fbaa136f0ad49802c48cf755a6532ff",
         "scope": "Loanwords of several source languages (Sanskrit, English and others) with Tamil "
                  "alternatives. No per-entry citation to Pavanar's own books.",
         "separator": "-",
@@ -68,6 +73,7 @@ SOURCES = {
         "ark": "ark:/13960/t8tc0165r",
         "pdf": "வடசொல் தமிழ் அகர வரிசைச் சுருக்கம் VVV.pdf",
         "sha256": "f58e7a6e03d8acbdd52b3416aac7a8ef6e5fc313cbb1e4d1c1b0a508723fbe7e",
+        "ocr_sha256": "b760e1d0aeffa6c9109915d9696564b6c62144c92b854030c420a9b08de4394d",
         "scope": "The author's own abridgement of her larger வடசொல் lexicon: words in everyday use "
                  "that she treats as வடசொல், with Tamil alternatives.",
         "separator": "=",
@@ -232,18 +238,20 @@ def to_unicode(visual: str) -> str:
     return unicodedata.normalize("NFC", out)
 
 
-def fetch(key: str, mirror: Path | None) -> bytes:
+def fetch(key: str, mirror: Path | None, ocr: bool = False) -> bytes:
     src = SOURCES[key]
+    name = src["pdf"].removesuffix(".pdf") + "_djvu.xml" if ocr else src["pdf"]
+    pinned = src["ocr_sha256" if ocr else "sha256"]
     if mirror:
-        raw = (mirror / f"{key}.pdf").read_bytes()
+        raw = (mirror / (f"{key}_djvu.xml" if ocr else f"{key}.pdf")).read_bytes()
     else:
-        url = f"https://archive.org/download/{src['archive_id']}/{urllib.parse.quote(src['pdf'])}"
+        url = f"https://archive.org/download/{src['archive_id']}/{urllib.parse.quote(name)}"
         req = urllib.request.Request(url, headers={"User-Agent": "thamizh-mcp build script"})
         with urllib.request.urlopen(req, timeout=120) as r:
             raw = r.read()
     got = hashlib.sha256(raw).hexdigest()
-    if got != src["sha256"]:
-        raise SystemExit(f"{key}: upstream changed — sha256 {got}, pinned {src['sha256']}")
+    if got != pinned:
+        raise SystemExit(f"{key}: upstream changed — {name} sha256 {got}, pinned {pinned}")
     return raw
 
 
@@ -353,8 +361,8 @@ def finish(key: str, e: dict) -> dict:
     return entry
 
 
-def build(key: str, mirror: Path | None) -> dict:
-    src = SOURCES[key]
+def decoded_pages(key: str, mirror: Path | None) -> tuple[dict[int, list[str]], int]:
+    """The decoded lines of every leaf with entries, and the number of leaves in the file."""
     body = LEAF_MAP[key]
     pages: dict[int, list[str]] = {}
     n = 0
@@ -364,6 +372,42 @@ def build(key: str, mirror: Path | None) -> dict:
             if unknown:
                 raise SystemExit(f"{key} leaf {leaf}: glyphs not in the table: {sorted(unknown)}")
             pages[leaf] = lines_of(chars, 215.0 if key == "B" else None)
+    return pages, n
+
+
+def _loose(key: str, s: str) -> str:
+    """Ignore spacing, full stops and dash styles. In B also ignore the symbols the OCR often reads for
+    its "=" separator, and two characters that look like the right one."""
+    s = unicodedata.normalize("NFC", re.sub(r"[\s\u200c\u200d.]", "", s))
+    if key == "A":
+        return re.sub("[—–]", "-", s)
+    return re.sub(r"[=\-—–௪₹௫ஈ*]", "=", s.replace("ெள", "ௌ").replace("௮", "அ"))
+
+
+def ocr_differences(mirror: Path | None) -> str:
+    """TSV of each decoded line that archive.org's OCR of the same leaf does not contain."""
+    rows = ["artifact\tleaf\tdecoded line\tnearest OCR line"]
+    for key in SOURCES:
+        pages, _ = decoded_pages(key, mirror)
+        ocr = ET.fromstring(fetch(key, mirror, ocr=True)).findall(".//OBJECT")
+        before = len(rows)
+        for leaf, lines in sorted(pages.items()):
+            seen = [" ".join(w.text or "" for w in ln.iter("WORD")) for ln in ocr[leaf].iter("LINE")]
+            whole = "".join(_loose(key, s) for s in seen)
+            for line in lines:
+                if _loose(key, line) not in whole:
+                    near = max(seen, default="", key=lambda s: difflib.SequenceMatcher(
+                        None, _loose(key, line), _loose(key, s), autojunk=False).ratio())
+                    rows.append(f"{key}\t{leaf}\t{line}\t{' '.join(near.split())}")
+        total = sum(map(len, pages.values()))
+        print(f"{key}: {total} lines, {len(rows) - before} differ from the OCR")
+    return "\n".join(rows) + "\n"
+
+
+def build(key: str, mirror: Path | None) -> dict:
+    src = SOURCES[key]
+    body = LEAF_MAP[key]
+    pages, n = decoded_pages(key, mirror)
     entries = entries_of(key, pages)
     for leaf, (first, last) in body.items():
         heads = [e["head"] for e in entries if e["leaf"] == leaf]
@@ -402,7 +446,16 @@ def main() -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--mirror", type=Path)
     ap.add_argument("--verify", action="store_true")
+    ap.add_argument("--compare-ocr", action="store_true",
+                    help="write ocr-differences.tsv, or compare with it when --verify is given")
     a = ap.parse_args()
+    if a.compare_ocr:
+        out, text = OUT_DIR / "ocr-differences.tsv", ocr_differences(a.mirror)
+        if not a.verify:
+            out.write_text(text, "utf-8")
+        same = out.exists() and out.read_text("utf-8") == text
+        print(("ok: " if same else "DRIFT: ") + out.name)
+        return 0 if same else 1
     status = 0
     for key, src in SOURCES.items():
         blob = dump(build(key, a.mirror))

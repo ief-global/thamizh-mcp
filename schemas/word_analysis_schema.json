@@ -144,7 +144,7 @@
               },
               "tamil_alternatives": {
                 "type": "array",
-                "description": "Tamil alternatives for THIS sense; only ever populated for a BORROWED sense. கார்'s English 'car' sense carries மகிழுந்து / சீருந்து / தானுந்து. Sourced from the page's own {{syn|ta|…}} list, filtered through the Tholkappiyam orthographic rules so a synonym that is itself demonstrably borrowed (ரோடு, English 'road') cannot surface. NOT named native_equivalents: those rules prove non-nativeness only, so naturalized Sanskrit still passes (தானம் 'place' yields சுவர்க்கம் < स्वर्ग). Evolving tier, confidence 0.6 — the curated I2PT lists behind native_equivalent are the anchor-tier answer.",
+                "description": "Tamil alternatives for THIS sense; only ever populated for a BORROWED sense. கார்'s English 'car' sense carries மகிழுந்து / சீருந்து / தானுந்து. Sourced from the page's own {{syn|ta|…}} list, filtered through the Tholkappiyam orthographic rules so a synonym that is itself demonstrably borrowed (ரோடு, English 'road') cannot surface. NOT named native_equivalents: those rules prove non-nativeness only, so naturalized Sanskrit still passes (தானம் 'place' yields சுவர்க்கம் < स्वर्ग). Evolving tier, confidence 0.6 — the pinned Pavanar–Neelambikai lexicon (D-032) behind native_equivalent is the anchor-tier answer.",
                 "items": {
                   "$ref": "#/definitions/equivalent_candidate"
                 }
