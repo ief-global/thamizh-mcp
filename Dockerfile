@@ -34,7 +34,6 @@ WORKDIR /app
 COPY --from=build /app ./
 # The image redistributes foma, Debian and the Python packages: NOTICE says where each licence is.
 COPY LICENSE NOTICE LICENSING.md ./
-COPY licenses ./licenses
 COPY schemas ./schemas
 COPY data ./data
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \

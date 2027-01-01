@@ -137,8 +137,8 @@ def test_a_native_etymology_against_a_listing_shows_the_disagreement():
 
 def test_a_malformed_but_tamil_grapheme_does_not_crash():
     """`நுா` is நு followed by a second vowel sign — malformed, but every codepoint IS Tamil, so it
-    passes normalize(). open-tamil's splitMeiUyir raises ValueError on it, which crashed
-    classify_origin and would have been a 500 from the web head. An unsplittable grapheme carries
+    passes normalize(). The library we used then raised on it, which crashed classify_origin and
+    would have been a 500 from the web head. An unsplittable grapheme carries
     no consonant signal; the honest answer is a class, not a traceback."""
     o = classify_origin("நுா", fst_native_parse=None)
     assert o.class_ == "unknown"

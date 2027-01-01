@@ -66,5 +66,3 @@ Python
 
 Python packages (the versions locked in uv.lock)
   The *.dist-info folders under /app/.venv/lib/python3.*/site-packages/
-  open-tamil ships no license text in its package, so it is in
-  /app/licenses/open-tamil.txt (MIT).

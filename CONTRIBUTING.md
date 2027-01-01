@@ -34,10 +34,11 @@ change on a branch, and open a pull request. Maintainers review and merge.
 - `main` is the stable branch. It is protected: changes land only through a
   pull request, never a direct push.
 - `develop` is the integration branch for day-to-day work.
-- Branch off `develop` for a change (for example `feature/origin-classifier`),
-  then open a PR into `develop`. Stable work is promoted from `develop` to
-  `main` by a PR.
-- External contributors: fork the repo and open a PR from your fork.
+- Maintainers push to `develop`, then open a PR from `develop` into `main`.
+  It is reviewed there, and merged with a merge commit. While it is in
+  review, only its fixes go to `develop`.
+- External contributors: fork the repo and open a PR from your fork into
+  `develop`.
 
 ## Local setup
 

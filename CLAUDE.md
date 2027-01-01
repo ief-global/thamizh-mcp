@@ -53,6 +53,7 @@ src/thamizh_mcp/
                    classifier.py (origin), decoder.py (FST tags → grammar)
   adapters/        one per source: thamizhimorph.py (FST), paradigms.py, wiktionary.py,
                    etymology.py, equivalents.py (Pavanar–Neelambikai), loanwords.py …
+  letters.py       Tamil letters: split a word, split or join an உயிர்மெய்
   store/           SQLite knowledge cache with per-claim provenance
 data/
   classical/       pinned Tholkappiyam, Nannūl and commentaries (verse-addressable JSON)
@@ -148,8 +149,10 @@ weakness (see Open work).
 
 ## Contributing
 
-- `main` is protected (PR-only). `develop` is the integration branch. Branch from `develop` (or
-  fork), open a PR into `develop`; `develop` is promoted to `main` by PR. CI must pass (`ci-ok`).
+- **Two branches.** Push to `develop`, then open a PR from `develop` into `main`, which is protected
+  (PR-only) and is what gets deployed. CI must pass (`ci-ok`). While that PR is in review, push only its
+  fixes to `develop`: anything else would join the PR. Merge with a merge commit, not a squash, so the two
+  branches stay in step. Outside contributors open a PR from a fork into `develop`.
 - Every fix or feature comes with a test; parser and data changes come with a fixture of the real
   input. Run `uv run pytest -q` before pushing.
 - Imperative commit subjects ("Add …", not "Added …"). Use your own git identity; never commit a

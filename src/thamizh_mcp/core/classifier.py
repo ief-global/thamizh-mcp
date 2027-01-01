@@ -24,20 +24,20 @@ from __future__ import annotations
 
 from typing import Optional
 
-from tamil import utf8
-
+from thamizh_mcp.letters import mei_of, split_letters
 from thamizh_mcp.schema import EquivalentCandidate, Origin, SenseOrigin, SourceRef
 
 # --- citable rule sources ---
 # Tholkappiyam-first (design rule): the எழுத்து / மொழிமரபு rules are Tholkappiyam's; Nannūl codifies
-# the same முதல்/இறுதி எழுத்து lists. open-tamil supplies the concrete Grantha letter set.
+# the same முதல்/இறுதி எழுத்து lists. The concrete Grantha letter set is open-tamil's list, cited but
+# not used as code (see LICENSING.md).
 THOLKAPPIYAM_MOZIMARABU = SourceRef(
     name="Tholkappiyam", tier="anchor", authority="Tholkappiyam",
     ref="எழுத்ததிகாரம், மொழிமரபு — முதல்/இறுதி எழுத்து; native எழுத்து set excludes Grantha",
     retrieved="classical (edition-pinned in Phase 4)")
 OPEN_TAMIL_LETTERSET = SourceRef(
     name="open-tamil letter set", tier="anchor",
-    ref="tamil.utf8.sanskrit_letters (Grantha: ஶ ஜ ஷ ஸ ஹ க்ஷ)", retrieved="open-tamil>=1.1")
+    ref="tamil.utf8.sanskrit_letters (Grantha: ஶ ஜ ஷ ஸ ஹ க்ஷ)", retrieved="open-tamil 1.1")
 
 THAMIZHIMORPH_PARSE = SourceRef(
     name="ThamizhiMorph", tier="anchor",
@@ -54,27 +54,6 @@ _FORBIDDEN_INITIAL_MEI = frozenset(("ட்", "ண்", "ர்", "ல்", "ழ
 _VALLINAM_MEI = frozenset(("க்", "ச்", "ட்", "த்", "ப்", "ற்"))
 
 
-def _base_mei(grapheme: str) -> Optional[str]:
-    """Base consonant (mei, with pulli) of one grapheme, or None if it is a bare vowel.
-
-    Returns None rather than raising when open-tamil cannot split the grapheme. Real input
-    contains malformed-but-Tamil-codepoint sequences — `நுா` (நு followed by a second vowel sign)
-    occurs in crowd-sourced data and passes `normalize()`, since every codepoint IS Tamil.
-    `utf8.splitMeiUyir` raises ValueError on it, which crashed `classify_origin` and would have
-    surfaced as a 500 from the web head. An unsplittable grapheme simply carries no consonant
-    signal, so the honest answer is "no mei", not a traceback.
-    """
-    try:
-        split = utf8.splitMeiUyir(grapheme)
-    except Exception:
-        return None
-    if isinstance(split, tuple):      # உயிர்மெய் → (mei, uyir)
-        return split[0]
-    if split.endswith("்"):           # already a pure mei (e.g. 'ஸ்')
-        return split
-    return None                       # a bare உயிர் vowel — no consonant
-
-
 def grantha_letters_in(word: str) -> list[str]:
     """The Grantha/Sanskrit base letters present in the word (empty if none)."""
     # In the order they appear: a set's order changes at every start, and so did the evidence text.
@@ -83,16 +62,16 @@ def grantha_letters_in(word: str) -> list[str]:
 
 def forbidden_initial(word: str) -> Optional[str]:
     """The offending word-initial mei if the word cannot begin a native Tamil word, else None."""
-    letters = utf8.get_letters(word)
+    letters = split_letters(word)
     if not letters:
         return None
-    mei = _base_mei(letters[0])
+    mei = mei_of(letters[0])
     return mei if mei in _FORBIDDEN_INITIAL_MEI else None
 
 
 def forbidden_final(word: str) -> Optional[str]:
     """The offending bare vallinam final if the word cannot end a native Tamil word, else None."""
-    letters = utf8.get_letters(word)
+    letters = split_letters(word)
     if not letters:
         return None
     last = letters[-1]

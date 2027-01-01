@@ -1194,12 +1194,6 @@ wheels = [
 ]
 
 [[package]]
-name = "open-tamil"
-version = "1.1"
-source = { registry = "https://pypi.org/simple" }
-sdist = { url = "https://files.pythonhosted.org/packages/b5/56/63140925e005952f3c7c521b039948108cdbbf782ec205aff85a6a465164/Open-Tamil-1.1.tar.gz", hash = "sha256:339623ef6aefbca8e6d8fff3e2901d437f5d9b774576f1eb6c1540fbbe20ebb8", size = 2554397, upload-time = "2022-05-27T03:38:24.687Z" }
-
-[[package]]
 name = "packaging"
 version = "26.2"
 source = { registry = "https://pypi.org/simple" }
@@ -2065,7 +2059,6 @@ dependencies = [
     { name = "anyio" },
     { name = "httpx" },
     { name = "mcp", extra = ["cli"] },
-    { name = "open-tamil" },
     { name = "pydantic" },
 ]
 
@@ -2090,7 +2083,6 @@ requires-dist = [
     { name = "fastapi", marker = "extra == 'web'", specifier = ">=0.110" },
     { name = "httpx", specifier = ">=0.27" },
     { name = "mcp", extras = ["cli"], specifier = ">=1.2.0" },
-    { name = "open-tamil", specifier = ">=1.1" },
     { name = "pydantic", specifier = ">=2.7" },
     { name = "stanza", marker = "extra == 'full'", specifier = ">=1.8" },
     { name = "starlette", marker = "extra == 'web'", specifier = ">=0.36.3" },

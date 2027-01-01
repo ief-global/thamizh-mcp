@@ -1,7 +1,6 @@
 """Input normalization — runs before every lookup (bad normalization corrupts everything).
 
-v0: NFC + trim + Tamil-block validation. Phase 3: open-tamil get_letters for grapheme-aware
-handling; reject/route non-Tamil scripts explicitly.
+NFC + trim + Tamil-block validation. Splitting a word into letters is in letters.py.
 """
 from __future__ import annotations
 

@@ -71,13 +71,13 @@ ok "all pinned data files match the repo"
 docker run --rm --network none "$IMAGE" sh -ec '
   grep -q "License: Apache-2.0" /usr/share/doc/foma/copyright
   test -s /usr/share/common-licenses/Apache-2.0
-  test -s /app/NOTICE && test -s /app/LICENSE && test -s /app/licenses/open-tamil.txt
+  test -s /app/NOTICE && test -s /app/LICENSE
   for p in $(dpkg-query -W -f "\${Package} "); do
     test -s "/usr/share/doc/$p/copyright" || { echo "no copyright file: $p" >&2; exit 1; }
   done
   cd /app/.venv/lib/python3.*/site-packages
   for d in *.dist-info; do
-    case "$d" in thamizh_mcp-*|open_tamil-*) continue ;; esac   # /app/LICENSE, /app/licenses
+    case "$d" in thamizh_mcp-*) continue ;; esac   # ours: /app/LICENSE
     find "$d" -iname "*licen*" -o -iname "*copying*" | grep -q . || { echo "no license file: $d" >&2; exit 1; }
   done' || fail "a third-party licence is missing from the image"
 ok "third-party licences are in the image"
