@@ -1,0 +1,17 @@
+# Allow-list: only what the Dockerfile copies. A local knowledge store can hold users' words, and a
+# tokens or .env file could sit in the tree, so nothing gets in unless it is named here.
+*
+!pyproject.toml
+!uv.lock
+!README.md
+!LICENSE
+!NOTICE
+!LICENSING.md
+!licenses
+!src
+!schemas
+!data
+data/*.sqlite3*
+data/vendor
+**/__pycache__
+**/.env*

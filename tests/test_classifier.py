@@ -197,3 +197,9 @@ def test_live_native_word_is_iyarcol():
     from thamizh_mcp.adapters.thamizhimorph import ThamizhiMorphAdapter
     a = asyncio.run(Engine(morph=ThamizhiMorphAdapter()).analyze("மரம்", "மரம்", include=["origin"]))
     assert a.origin.class_ == "இயற்சொல்" and a.origin.is_native is True
+
+
+def test_grantha_letters_are_listed_in_word_order():
+    """They came from a set, so the evidence text of a word with two of them changed between restarts."""
+    assert grantha_letters_in("ஸ்டேஷன்") == ["ஸ", "ஷ"]
+    assert grantha_letters_in("ஷஸஷ") == ["ஷ", "ஸ"]

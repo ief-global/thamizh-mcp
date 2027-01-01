@@ -1,0 +1,4 @@
+# Invite tokens and local settings: never commit
+/config/
+/.env
+/compose.override.yml

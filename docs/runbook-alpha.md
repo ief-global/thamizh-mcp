@@ -1,7 +1,49 @@
 # Runbook: alpha API on your own VM
 
-For the person who runs the server. It assumes Debian or Ubuntu with systemd. The names used here
-(`/opt/thamizh-mcp`, user `thamizh`) are examples.
+For the person who runs the server. There are two ways to run it, and one is enough:
+
+- **Docker** (next section): Docker with Compose, and nothing else to install.
+- **systemd:** Debian or Ubuntu, without Docker. Start at [Install](#install).
+
+[Put TLS in front](#put-tls-in-front) and the checks after a deploy apply to both.
+
+## Docker
+
+```bash
+git clone https://github.com/ief-global/thamizh-mcp && cd thamizh-mcp
+git checkout <commit to deploy>
+cd deploy/docker
+echo "THAMIZH_TAG=$(git rev-parse --short HEAD)" > .env    # names the image after the commit
+mkdir config && touch config/tokens                        # neither is ever committed
+docker compose build
+docker compose run --rm --no-deps api thamizh-api-token dev-1
+```
+
+The last command prints a token and a line for the tokens file. Send the token to the developer over a
+private channel; it cannot be shown again. Add the line to `config/tokens`. Use a label that does not
+identify the person. Then start it:
+
+```bash
+docker compose up -d --wait
+curl -sS http://127.0.0.1:8090/healthz                     # expect "status":"ok"
+```
+
+- The container runs as user 10001, so it must be able to read `config/tokens` (mode 644). The file holds
+  only digests, not tokens.
+- **After changing the tokens file, run `docker compose restart api`.** Tokens are read only at start.
+- Other settings go in `.env`: `THAMIZH_API_PORT` (the port on this machine) and the rate, concurrency and
+  timeout from [Settings](#settings).
+- To check the image before you start it, run `scripts/container_smoke.sh` from the top of the repo.
+  `SMOKE_NETWORK=1` adds one live Wiktionary lookup.
+- Request logs: `docker compose logs api`. They hold route, status, duration and `request_id`, no words.
+
+**Update:** note the current `THAMIZH_TAG`, check out the new commit, set the new tag in `.env`, then
+`docker compose build && docker compose up -d --wait`.
+
+**Roll back:** put the old tag back in `.env` and run `docker compose up -d --wait`. The old image is still
+on the machine, so nothing is rebuilt. Do not prune images until you are happy with an update.
+
+**Shut down:** `docker compose down`.
 
 ## Install
 
@@ -56,6 +98,19 @@ would travel unencrypted. Put a reverse proxy with a certificate in front, and i
   to turn off access logs for this site;
 - set the proxy's own timeout above `THAMIZH_API_TIMEOUT_S`.
 
+With Docker, the stack publishes the API on `127.0.0.1` only. A proxy installed on the host can use that; a
+proxy that is itself a container cannot. For that, put the proxy in this stack's network with a
+`compose.override.yml` next to `compose.yml`, and let it forward to `http://api:8090`:
+
+```yaml
+services:
+  api:
+    ports: !reset []        # nothing published; only the proxy can reach the API
+  proxy:
+    image: <your proxy image>
+    depends_on: [api]
+```
+
 The proxy's own error pages (such as 502 when the service is down) are not our JSON errors.
 
 ## Settings
@@ -76,9 +131,9 @@ Run one process. The rate limit is held in memory, so two processes would allow 
 1. `/healthz` returns 200.
 2. A call without a token returns 401.
 3. A call with a token returns an analysis.
-4. `journalctl -u thamizh-api -n 20` shows route, status, duration and `request_id`, and no words.
+4. `journalctl -u thamizh-api -n 20` (or `docker compose logs api`) shows route, status, duration and `request_id`, and no words.
 
-## Update and roll back
+## Update and roll back (systemd)
 
 ```bash
 cd /opt/thamizh-mcp
