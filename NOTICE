@@ -30,10 +30,13 @@ Pavanar–Neelambikai தனித்தமிழ் lexicon -- native equivalen
   License: CC0 1.0, as declared in the archive.org item metadata by a third-party
            uploader. It is not a release by the publisher. See LICENSING.md.
 
-foma / flookup -- finite-state toolkit (runtime dependency; NOT redistributed here)
+foma / flookup -- finite-state toolkit (runtime dependency)
+  Source : https://fomafst.github.io/
   Version: 0.10.0
-  License: Apache License, Version 2.0
-  Note   : Install via the system package manager (e.g. `apt install foma`).
+  License: Apache License, Version 2.0. Copyright 2008-2021 Mans Hulden.
+  Note   : Not in this repository or the Python package: install it with the system
+           package manager (e.g. `apt install foma`). The container image DOES
+           redistribute it, as an unmodified Debian package (see "Container image").
            The .deb files under data/vendor/ are git-ignored and not published.
 
 Tamil Wiktionary (ta.wiktionary.org) -- word meanings fetched at run time
@@ -43,3 +46,23 @@ Tamil Wiktionary (ta.wiktionary.org) -- word meanings fetched at run time
            CC BY-SA; it is not relicensed under Apache-2.0. The project ships a
            mixed-licence product with per-source classification -- see LICENSING.md.
            The runtime cache (data/*.sqlite3) is git-ignored.
+
+================================================================================
+Container image
+================================================================================
+
+The image built from the Dockerfile also redistributes the third-party software
+below, unmodified. Each item keeps its own license; its notices are in the image:
+
+Debian packages, including foma and libfoma
+  Copyright and license of each: /usr/share/doc/<package>/copyright
+  Full license texts           : /usr/share/common-licenses/
+  Some of them are under the GPL or LGPL (for example bash, and libreadline,
+  which Debian's foma uses). Source: https://snapshot.debian.org/, by the package
+  versions that `dpkg-query -W` prints in the image.
+
+Python
+  /usr/local/lib/python3.*/LICENSE.txt
+
+Python packages (the versions locked in uv.lock)
+  The *.dist-info folders under /app/.venv/lib/python3.*/site-packages/

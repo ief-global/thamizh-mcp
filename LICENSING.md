@@ -39,7 +39,8 @@ provenance machinery that makes answers auditable also makes licences classifiab
 | Tamil Wiktionary (meanings) | CC BY-SA 4.0 / GFDL | use + public serving | attribution; stays CC BY-SA |
 | English-loanword artifact (derived from Google Dakshina) | CC BY-SA 4.0 | use + public serving | attribution (Roark et al. 2020, LREC); stays CC BY-SA, never Apache-2.0 |
 | Tamil Virtual Academy — course books, கலைச்சொல் glossaries, annotated corpus (D-021) | CC BY-SA 4.0 | use + public serving + redistribution with attribution | attribution to TVA; stays CC BY-SA, never Apache-2.0 |
-| foma / flookup | Apache-2.0 | runtime dep (not redistributed) | — |
+| foma / flookup | Apache-2.0 | runtime dep. Not in this repo or the Python package; **redistributed in the container image** as an unmodified Debian package | its copyright file and the licence text stay in the image |
+| The rest of the container image: Debian packages, Python and Python packages | each its own; some GPL/LGPL | redistribution in the image | keep every notice in the image; offer the source of the GPL/LGPL packages when the image is published (see `NOTICE`) |
 | Tholkappiyam / Nannūl — the *works* | classical, public domain | everything | cite அதிகாரம்/இயல் + நூற்பா |
 | Tholkappiyam / Nannūl, and நச்சினார்க்கினியர்'s உரை on எழுத்ததிகாரம் — the pinned **Project Madurai etexts** (`data/classical/*.json`) | Project Madurai: free distribution **provided the header is kept intact** | use + redistribution incl. public serving | reproduce the © Project Madurai header + edition credits wherever the text or its verses travel |
 
@@ -59,7 +60,13 @@ provenance machinery that makes answers auditable also makes licences classifiab
    data (rule tables, glossary entries, corpus extracts) may ship with attribution and stays
    share-alike. The course books themselves stay out of git for size, not for licence. TVA's servers
    are unreliable, so read from the archive.org mirror when tamilvu.org is down.
-6. **`meaning` stays ENABLED in the public app.** Surfacing meanings — including wrong ones — is a
+6. **No GPL code in our dependencies.** open-tamil was removed for this reason (2027-01): its package says
+   MIT, but it also contains modules marked GPL v3, and importing it loaded several of them.
+   `letters.py` replaces the little we used. The Grantha letter list in our answers still cites
+   open-tamil 1.1, because that is where the list was checked. If we need more from open-tamil later, take
+   only files its authors release under MIT, keep their notice, and add them to `NOTICE`; do not add the
+   package back. `tests/test_dependency_licences.py` reads the installed source files and enforces this.
+7. **`meaning` stays ENABLED in the public app.** Surfacing meanings — including wrong ones — is a
    *purpose* of the public demo: scholars and users pinpoint errors so we can correct them. Disabling
    it would remove the feedback loop that improves the data.
 

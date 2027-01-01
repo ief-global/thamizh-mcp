@@ -21,13 +21,10 @@ import unicodedata
 from pathlib import Path
 from typing import Optional
 
-from tamil import utf8
-
 from thamizh_mcp import config
 from thamizh_mcp.adapters.base import AdapterResult, NoEntry, SourceAdapter
+from thamizh_mcp.letters import PULLI, UYIR, join_mei_uyir
 from thamizh_mcp.schema import MorphAnalysis, SourceRef
-
-_PULLI = "்"
 
 
 def _nfc(s: str) -> str:
@@ -37,8 +34,8 @@ def _nfc(s: str) -> str:
 def join_surface(stem: str, suffix: str) -> str:
     """Join a stem to a suffix in Tamil script. A stem-final mei plus a suffix-initial உயிர் form ONE
     உயிர்மெய் glyph — போன் + ஆன் → போனான், not 'போன்ஆன்'. Plain concatenation is wrong here."""
-    if stem.endswith(_PULLI) and suffix and suffix[0] in utf8.uyir_letters:
-        return stem[:-2] + utf8.joinMeiUyir(stem[-2:], suffix[0]) + suffix[1:]
+    if stem.endswith(PULLI) and suffix and suffix[0] in UYIR:
+        return stem[:-2] + join_mei_uyir(stem[-2:], suffix[0]) + suffix[1:]
     return stem + suffix
 
 
