@@ -77,7 +77,8 @@ def _base_mei(grapheme: str) -> Optional[str]:
 
 def grantha_letters_in(word: str) -> list[str]:
     """The Grantha/Sanskrit base letters present in the word (empty if none)."""
-    return [ch for ch in _GRANTHA_BASES if ch in word]
+    # In the order they appear: a set's order changes at every start, and so did the evidence text.
+    return [ch for ch in dict.fromkeys(word) if ch in _GRANTHA_BASES]
 
 
 def forbidden_initial(word: str) -> Optional[str]:
