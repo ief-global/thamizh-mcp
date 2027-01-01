@@ -1,24 +1,46 @@
-# THAMIZH MCP — container for the web/REST head and the MCP server (see thamizh-mcp-hosting-plan.md).
-#   docker build -t thamizh-mcp .
-#   docker run --rm -p 8080:8080 thamizh-mcp           # web UI  → http://localhost:8080
-#   docker run --rm -i thamizh-mcp thamizh-mcp         # MCP server over stdio
-FROM python:3.12-slim
+# Thamizh MCP: one image for every head. By default it runs the alpha REST API, which refuses to start
+# without a tokens file. Running it as a service: deploy/docker/compose.yml and docs/runbook-alpha.md.
+#
+#   docker build -t thamizh-mcp:local .
+#   docker run --rm thamizh-mcp:local thamizh-api-token dev-1                # make an invite
+#   docker run --rm -i thamizh-mcp:local thamizh-mcp                         # MCP server over stdio
+#   docker run --rm -p 127.0.0.1:8080:8080 thamizh-mcp:local thamizh-web     # web UI
+#
+# Check a build with scripts/container_smoke.sh.
 
-# `foma` — NOT `foma-bin`, which is an empty transitional package (see CLAUDE.md gotchas).
-RUN apt-get update && apt-get install -y --no-install-recommends foma \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY --from=ghcr.io/astral-sh/uv:latest /uv /usr/local/bin/uv
+FROM python:3.14-slim AS build
+COPY --from=ghcr.io/astral-sh/uv:0.11.32 /uv /usr/local/bin/uv
+ENV UV_COMPILE_BYTECODE=1 UV_LINK_MODE=copy UV_PYTHON_DOWNLOADS=never
 WORKDIR /app
-
-COPY pyproject.toml README.md ./
+# Dependencies first, exactly as locked, so a code change does not reinstall them.
+COPY pyproject.toml uv.lock ./
+RUN uv sync --frozen --no-dev --extra web --no-install-project
+# The project is installed in place (editable). config.py finds data/ relative to the source tree, so a
+# normal install would look for it inside site-packages and find nothing.
+COPY README.md ./
 COPY src ./src
-RUN uv pip install --system --no-cache ".[web]"
+RUN uv sync --frozen --no-dev --extra web && python -m compileall -q src
 
-# Pinned anchor data: FST models, equivalents lists, curated paradigms (pins in data/PINS.md).
-COPY data ./data
+FROM python:3.14-slim
+# `foma`, NOT `foma-bin`, which is an empty transitional package (see CLAUDE.md gotchas).
+RUN apt-get update \
+    && apt-get install -y --no-install-recommends foma \
+    && rm -rf /var/lib/apt/lists/*
+# The code stays owned by root. Only the store folder is writable, for the web and MCP heads; the API
+# never opens a store.
+RUN useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin/nologin thamizh \
+    && install -d -o thamizh -g thamizh /var/lib/thamizh
+WORKDIR /app
+COPY --from=build /app ./
+COPY LICENSE NOTICE LICENSING.md ./
 COPY schemas ./schemas
-
-ENV THAMIZH_WEB_HOST=0.0.0.0 THAMIZH_WEB_PORT=8080
-EXPOSE 8080
-CMD ["thamizh-web"]
+COPY data ./data
+ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \
+    THAMIZH_DB=/var/lib/thamizh/knowledge.sqlite3 \
+    THAMIZH_API_HOST=0.0.0.0 THAMIZH_WEB_HOST=0.0.0.0
+ARG REVISION=unknown
+LABEL org.opencontainers.image.source="https://github.com/ief-global/thamizh-mcp" \
+      org.opencontainers.image.revision="$REVISION"
+USER thamizh
+EXPOSE 8090
+CMD ["thamizh-api"]

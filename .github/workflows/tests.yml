@@ -71,6 +71,17 @@ jobs:
       - name: Run tests
         run: uv run pytest -q
 
+  # The image is what gets deployed, and a broken one can still pass the suite above: the old Dockerfile
+  # installed the package where it could not find data/. So build it and send it real requests.
+  container:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the image
+        run: docker compose -f deploy/docker/compose.yml build
+      - name: Check it with real requests
+        run: scripts/container_smoke.sh
+
   # ONE stable check name for branch protection to require.
   #
   # The matrix legs are named `test (3.10)` / `test (3.14)`. Requiring those literal strings is a
@@ -82,11 +93,12 @@ jobs:
   # skipped required check does not block a merge — the gate would silently pass on red.
   ci-ok:
     name: ci-ok
-    needs: test
+    needs: [test, container]
     if: always()
     runs-on: ubuntu-latest
     steps:
-      - name: Assert every test job passed
+      - name: Assert every job passed
         run: |
           echo "test matrix result: ${{ needs.test.result }}"
-          [ "${{ needs.test.result }}" = "success" ]
+          echo "container result: ${{ needs.container.result }}"
+          [ "${{ needs.test.result }}" = "success" ] && [ "${{ needs.container.result }}" = "success" ]

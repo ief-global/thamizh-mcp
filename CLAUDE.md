@@ -36,8 +36,9 @@ The quality sweep is the honest read on quality. Its expected labels are assessm
 authority. It must build the engine with `default_engine()`: a hand-built `Engine` omits the verb
 paradigm fallback and irregular verbs then look like FST gaps.
 
-`deploy/` holds example systemd units for the web head and the alpha API; adjust user and paths for
-your host. The API's runbook is `docs/runbook-alpha.md`.
+`deploy/` holds a Docker stack for the alpha API (`deploy/docker/`) and example systemd units; adjust
+user and paths for your host. After changing the `Dockerfile` or the stack, build it and run
+`scripts/container_smoke.sh`; CI does the same. The API's runbook is `docs/runbook-alpha.md`.
 
 ## Layout
 

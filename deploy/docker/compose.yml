@@ -1,0 +1,43 @@
+# The alpha REST API in a container. Setup, updates and rollback: docs/runbook-alpha.md.
+# It speaks plain HTTP, so it is published on this machine only. Put TLS in front; never expose the port.
+name: thamizh-api
+
+services:
+  api:
+    image: thamizh-mcp:${THAMIZH_TAG:-local}
+    build:
+      context: ../..
+      args:
+        REVISION: ${THAMIZH_TAG:-unknown}
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:${THAMIZH_API_PORT:-8090}:8090"
+    environment:
+      THAMIZH_API_TOKENS_FILE: /etc/thamizh-api/tokens
+      THAMIZH_API_RATE_PER_MINUTE: ${THAMIZH_API_RATE_PER_MINUTE:-30}
+      THAMIZH_API_MAX_CONCURRENCY: ${THAMIZH_API_MAX_CONCURRENCY:-4}
+      THAMIZH_API_TIMEOUT_S: ${THAMIZH_API_TIMEOUT_S:-25}
+    volumes:
+      # A folder, not the file: most editors replace a file, and a mounted file would stay the old one.
+      - type: bind
+        source: ${THAMIZH_CONFIG_DIR:-./config}
+        target: /etc/thamizh-api
+        read_only: true
+        bind:
+          create_host_path: false
+    # It writes nothing, so it may write nowhere. Core dumps could hold a word or a token.
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    ulimits:
+      core: 0
+    mem_limit: 512m
+    pids_limit: 200
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request as u; u.urlopen('http://127.0.0.1:8090/healthz', timeout=5)"]
+      interval: 60s
+      timeout: 10s
+      start_period: 15s
+    logging:
+      driver: json-file
+      options: {max-size: "5m", max-file: "2"}
