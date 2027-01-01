@@ -77,8 +77,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # As the runbook does it: the tag comes from .env. Retried for the same reason as foma above.
       - name: Build the image
-        run: docker compose -f deploy/docker/compose.yml build
+        run: |
+          echo "THAMIZH_TAG=${GITHUB_SHA::7}" > deploy/docker/.env
+          for i in 1 2 3; do
+            docker compose -f deploy/docker/compose.yml build && exit 0
+            echo "build attempt $i failed; retrying in $((i * 10))s"
+            sleep $((i * 10))
+          done
+          echo "::error::image build failed after 3 attempts"
+          exit 1
       - name: Check it with real requests
         run: scripts/container_smoke.sh
 

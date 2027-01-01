@@ -23,8 +23,8 @@ RUN uv sync --frozen --no-dev --extra web && python -m compileall -q src
 
 FROM python:3.14-slim
 # `foma`, NOT `foma-bin`, which is an empty transitional package (see CLAUDE.md gotchas).
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends foma \
+RUN apt-get -o Acquire::Retries=5 update \
+    && apt-get -o Acquire::Retries=5 install -y --no-install-recommends foma \
     && rm -rf /var/lib/apt/lists/*
 # The code stays owned by root. Only the store folder is writable, for the web and MCP heads; the API
 # never opens a store.
@@ -32,7 +32,9 @@ RUN useradd --system --uid 10001 --user-group --no-create-home --shell /usr/sbin
     && install -d -o thamizh -g thamizh /var/lib/thamizh
 WORKDIR /app
 COPY --from=build /app ./
+# The image redistributes foma, Debian and the Python packages: NOTICE says where each licence is.
 COPY LICENSE NOTICE LICENSING.md ./
+COPY licenses ./licenses
 COPY schemas ./schemas
 COPY data ./data
 ENV PATH=/app/.venv/bin:$PATH PYTHONUNBUFFERED=1 PYTHONDONTWRITEBYTECODE=1 \

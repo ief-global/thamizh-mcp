@@ -39,7 +39,8 @@ provenance machinery that makes answers auditable also makes licences classifiab
 | Tamil Wiktionary (meanings) | CC BY-SA 4.0 / GFDL | use + public serving | attribution; stays CC BY-SA |
 | English-loanword artifact (derived from Google Dakshina) | CC BY-SA 4.0 | use + public serving | attribution (Roark et al. 2020, LREC); stays CC BY-SA, never Apache-2.0 |
 | Tamil Virtual Academy — course books, கலைச்சொல் glossaries, annotated corpus (D-021) | CC BY-SA 4.0 | use + public serving + redistribution with attribution | attribution to TVA; stays CC BY-SA, never Apache-2.0 |
-| foma / flookup | Apache-2.0 | runtime dep (not redistributed) | — |
+| foma / flookup | Apache-2.0 | runtime dep. Not in this repo or the Python package; **redistributed in the container image** as an unmodified Debian package | its copyright file and the licence text stay in the image |
+| The rest of the container image: Debian packages, Python and Python packages | each its own; some GPL/LGPL | redistribution in the image | keep every notice in the image; offer the source of the GPL/LGPL packages when the image is published (see `NOTICE`) |
 | Tholkappiyam / Nannūl — the *works* | classical, public domain | everything | cite அதிகாரம்/இயல் + நூற்பா |
 | Tholkappiyam / Nannūl, and நச்சினார்க்கினியர்'s உரை on எழுத்ததிகாரம் — the pinned **Project Madurai etexts** (`data/classical/*.json`) | Project Madurai: free distribution **provided the header is kept intact** | use + redistribution incl. public serving | reproduce the © Project Madurai header + edition credits wherever the text or its verses travel |
 

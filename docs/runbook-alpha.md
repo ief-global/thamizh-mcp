@@ -33,6 +33,8 @@ curl -sS http://127.0.0.1:8090/healthz                     # expect "status":"ok
 - **After changing the tokens file, run `docker compose restart api`.** Tokens are read only at start.
 - Other settings go in `.env`: `THAMIZH_API_PORT` (the port on this machine) and the rate, concurrency and
   timeout from [Settings](#settings).
+- To check the image before you start it, run `scripts/container_smoke.sh` from the top of the repo.
+  `SMOKE_NETWORK=1` adds one live Wiktionary lookup.
 - Request logs: `docker compose logs api`. They hold route, status, duration and `request_id`, no words.
 
 **Update:** note the current `THAMIZH_TAG`, check out the new commit, set the new tag in `.env`, then
@@ -95,6 +97,19 @@ would travel unencrypted. Put a reverse proxy with a certificate in front, and i
 - do not log request bodies or the `Authorization` header. A mistyped URL can contain a word, so prefer
   to turn off access logs for this site;
 - set the proxy's own timeout above `THAMIZH_API_TIMEOUT_S`.
+
+With Docker, the stack publishes the API on `127.0.0.1` only. A proxy installed on the host can use that; a
+proxy that is itself a container cannot. For that, put the proxy in this stack's network with a
+`compose.override.yml` next to `compose.yml`, and let it forward to `http://api:8090`:
+
+```yaml
+services:
+  api:
+    ports: !reset []        # nothing published; only the proxy can reach the API
+  proxy:
+    image: <your proxy image>
+    depends_on: [api]
+```
 
 The proxy's own error pages (such as 502 when the service is down) are not our JSON errors.
 

@@ -1,5 +1,6 @@
 # The alpha REST API in a container. Setup, updates and rollback: docs/runbook-alpha.md.
 # It speaks plain HTTP, so it is published on this machine only. Put TLS in front; never expose the port.
+# A TLS proxy on the host can use that port. One in a container needs the override shown in the runbook.
 name: thamizh-api
 
 services:
